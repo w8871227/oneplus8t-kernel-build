@@ -2,7 +2,7 @@
 
 > 目标：用 GitHub Actions 全自动编译 OnePlus 8T（KB2000，OOS 13.1 / Android 13，`4.19.157-perf+`）内核，并采用“全内建 + `CONFIG_MODULES=n`”方案，产出可刷入的 `Image.gz`、合并后的 `dtb`、`vmlinux`、`System.map`、19805 `dtbo` 等。
 >
-> 当前状态（2026-12-23）：内核构建成功，设备可正常使用；WLAN 手动 sysfs 触发与自动加载补丁均已验证/构建完成。最新一次成功构建为 Run `51335381296`（commit `32706f8`），Artifact 名称 `oneplus8t-kernel-14`；Ubuntu 26.04 与新版 Actions 的热缓存构建已验证通过。
+> 当前状态（2026-12-23）：ZyC Clang 16.0.6 + Ubuntu 24.04 构建已成功，最新一次成功构建为 Run `51349465304`（commit `84c187f`），Artifact 名称 `oneplus8t-kernel-21`。此前 Clang 11 构建已在设备上正常使用；新工具链产物尚未进行实机刷写验证。
 
 ---
 
@@ -54,8 +54,9 @@ $ROOT/
 
 ### 1.2 工具链
 
-- 官方构建基于 AOSP clang r399163b（clang 11.0.5）。由于 AOSP Gitiles 的 `+archive` 下载失败，CI 改用 GitHub 镜像：
-  `https://github.com/AOSP-11/prebuilts_clang_host_linux-x86_clang-r399163b.git`，branch `11`。
+- 当前 CI 使用 ZyCromerZ Clang `16.0.6-20260807`（LLVM commit `7cbf1a2591520c2491aa35339f227775f4d3adf6`），Release 附件：
+  `https://github.com/ZyCromerZ/Clang/releases/download/16.0.6-20260807-release/Clang-16.0.6-20260807.tar.gz`。
+- 早期构建使用 AOSP clang r399163b（clang 11.0.5）及 GitHub 镜像 `AOSP-11/prebuilts_clang_host_linux-x86_clang-r399163b`；切换 Clang 16 后使用独立 `ccache-zy16-*` 缓存命名空间。
 - 使用 **clang + GNU as**，**不要设置 `LLVM_IAS=1`**（否则内联汇编会报 `instruction requires: lse`）。
 - Kbuild 参数关键点：
   - `LLVM=1`
@@ -74,9 +75,10 @@ $ROOT/
     ```
     不要加入 `-Wno-error=designated-init`（clang 11 不识别该告警名，会持续刷 `unknown warning option`）。
   - `scripts/config -d DEBUG_INFO` 省磁盘/内存；`-e BUILD_ARM64_DT_OVERLAY` 走 dtbo 构建路径。
-- runner 安装依赖：`bc flex cpio libelf-dev libssl-dev libncurses-dev device-tree-compiler gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi lz4 xz-utils zstd python-is-python3 ccache`。
-- CI 运行环境已升级到 Ubuntu 26.04，使用 `actions/checkout@v7`、`actions/cache@v6` 和 `actions/upload-artifact@v7`；ccache key 包含 `run_attempt`，支持同一运行重试。
-- Ubuntu 26.04 首次构建（Run `51330790988`）因缓存需要重建，总耗时 13 分 21 秒；随后热缓存构建（Run `51335381296`）总耗时 2 分 38 秒，Build kernel 约 59 秒。该轮 4228 次可缓存调用中 4224 次命中、4 次未命中，命中率约 99.9%。`build.sh` 会在构建前后输出 ccache 统计。
+- runner 安装依赖：`bc flex cpio libelf-dev libssl-dev libncurses-dev libxml2 device-tree-compiler gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi lz4 xz-utils zstd python-is-python3 ccache`。
+- 当前 CI 使用 Ubuntu 24.04、`actions/checkout@v7`、`actions/cache@v6` 和 `actions/upload-artifact@v7`；ccache key 包含 `run_attempt`。ZyC `ld.lld` 依赖 `libxml2.so.2`，Ubuntu 26.04 已不再提供旧 ABI 的 `libxml2` 包，因此选择 24.04 LTS，避免混装旧 libxml2/ICU。
+- Clang 16 适配修复：删除 qcacld 与 vservices 的无效局部变量，统一 `populate_mdie()` 的数组声明，并仅在 qcacld 内将 `-Wunused-but-set-variable` 降为普通警告。成功 Run `51349465304` 总耗时 7 分 48 秒。
+- Clang 11 / Ubuntu 26.04 历史验证：首次构建（Run `51330790988`）因缓存需要重建，总耗时 13 分 21 秒；随后热缓存构建（Run `51335381296`）总耗时 2 分 38 秒，Build kernel 约 59 秒。该轮 4228 次可缓存调用中 4224 次命中、4 次未命中，命中率约 99.9%。`build.sh` 会在构建前后输出 ccache 统计。
 - ccache：`~/.ccache`，`CCACHE_COMPILERCHECK=content`，`CCACHE_MAXSIZE=2G`；`Restore ccache` 与 `Save ccache (if: always())` 保证失败也能保存。
 
 ### 1.3 已移除/注意的 workflow 细节
@@ -269,11 +271,11 @@ svc wifi enable
 
 ## 3. 产物与刷机注意点
 
-最新 artifact（`oneplus8t-kernel-14`）根目录/子目录包含：
+最新 artifact（`oneplus8t-kernel-21`）根目录/子目录包含：
 
-- `Image`（约 58.5 MB，未压缩 arm64 Image）
-- `Image.gz`（约 23.1 MB）
-- `vmlinux`（约 60.8 MB）
+- `Image`（约 56 MiB，未压缩 arm64 Image）
+- `Image.gz`（约 23 MiB）
+- `vmlinux`（约 59 MiB）
 - `System.map`
 - `config.txt`（实际最终 `.config`）
 - `dtb`（1,569,721 B，19805 的 v2.1 + v2 + v1 合并，boot img / AnyKernel3 使用）
@@ -284,7 +286,7 @@ svc wifi enable
 
 下载：
 ```bash
-gh run download 51335381296 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-14
+gh run download 51349465304 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-21
 ```
 
 注意：
@@ -386,6 +388,7 @@ gh run download 51335381296 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-
 ### 5.3 重要已知限制 / TODO
 
 - `CONFIG_MODULES=n` 是硬约束；任何后续外部 `.ko` 需求都要内建。
+- Clang 16 构建成功，但 modpost 报告 6 个 section mismatch（Clang 11 报告 2 个）；后续应使用 `CONFIG_DEBUG_SECTION_MISMATCH=y` 获取具体符号并逐项审查。新工具链产物尚未实机验证。
 - 当前未做 LTO / gc-sections，Image 偏大（约 58.5 MB）；如无功能问题不必优先优化。
 - 仅验证 19805/KB2000 + OOS 13.1；未覆盖所有传感器/相机/触控批次。
 - 官方分析副本保持只读；所有构建补丁必须落在本仓库 `scripts/` 中，确保 CI 可复现。
