@@ -43,10 +43,9 @@ jobs:
           path: action-repo
       - name: Download AOSP clang r399163b
         run: |
-          mkdir -p "$RUNNER_TEMP/clang"
-          curl -fL --retry 3 -o "$RUNNER_TEMP/clang.tar.gz" \
-            'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android12-release/clang-r399163b.tar.gz'
-          tar -xzf "$RUNNER_TEMP/clang.tar.gz" -C "$RUNNER_TEMP/clang"
+          git clone --depth 1 --branch 11 \
+            https://github.com/AOSP-11/prebuilts_clang_host_linux-x86_clang-r399163b.git \
+            "$RUNNER_TEMP/clang"
           "$RUNNER_TEMP/clang/bin/clang" --version
           echo "CLANG_BIN=$RUNNER_TEMP/clang/bin" >> "$GITHUB_ENV"
       - name: Checkout OnePlusOSS sources and layout
