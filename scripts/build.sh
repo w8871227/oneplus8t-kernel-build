@@ -18,7 +18,7 @@ else
   CC_BIN="clang"
 fi
 
-KCFLAGS_VALUE="-Wno-error=strict-prototypes -Wno-error=implicit-int -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=designated-init -Wno-error=date-time -Wno-error=unknown-warning-option"
+KCFLAGS_VALUE="-Wno-error=strict-prototypes -Wno-error=implicit-int -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=date-time -Wno-error=unknown-warning-option"
 
 MAKE_ARGS=(
   O=out
@@ -51,6 +51,18 @@ make "${MAKE_ARGS[@]}" vendor/kona-perf_defconfig
 # Save disk/RAM: no debug info in CI build
 ./scripts/config --file out/.config -d DEBUG_INFO
 ./scripts/config --file out/.config -d DEBUG_INFO_REDUCED || true
+# Build split DTBO overlays like Android does
+./scripts/config --file out/.config -e BUILD_ARM64_DT_OVERLAY
+
+# Build only the OnePlus 8T (19805) device tree; the generic qcom reference
+# dts directory is incomplete in the public OPLUS devicetree repo.
+DTS_ROOT="$ROOT/vendor/qcom/proprietary/devicetree-4.19"
+if [ -f "$DTS_ROOT/Makefile" ]; then
+  sed -i 's/^[[:space:]]*subdir-y[[:space:]]*+=[[:space:]]*qcom[[:space:]]*$/# disabled for OnePlus 8T CI build: &/' "$DTS_ROOT/Makefile"
+  for p in 19821 19855 19811 20809 20828 20801 20813; do
+    sed -i "/^[[:space:]]*subdir-y[[:space:]]*+=[[:space:]]*${p}[[:space:]]*$/d" "$DTS_ROOT/Makefile"
+  done
+fi
 
 if [ "$MODE" = "monolithic" ]; then
   if [ -x "$ROOT/../action-repo/scripts/prepare_monolithic.sh" ]; then

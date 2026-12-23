@@ -66,8 +66,8 @@ jobs:
             "$ROOT/kernel/msm-4.19/techpack/"
           echo "dangling_symlinks=$(find "$ROOT/kernel/msm-4.19" -xtype l 2>/dev/null | wc -l)"
           df -h
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
           key: ccache-${{ github.ref_name }}-${{ github.run_number }}
@@ -80,6 +80,12 @@ jobs:
           CCACHE_MAXSIZE: 2G
         run: |
           bash action-repo/scripts/build.sh "$GITHUB_WORKSPACE/tree" "${{ inputs.mode || 'baseline' }}"
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ github.ref_name }}-${{ github.run_number }}
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -91,7 +97,7 @@ jobs:
             tree/kernel/msm-4.19/out/vmlinux
             tree/kernel/msm-4.19/out/System.map
             tree/kernel/msm-4.19/out/.config
-            tree/kernel/msm-4.19/out/arch/arm64/boot/dts/**
+            tree/kernel/msm-4.19/out/arch/arm64/boot/dts/vendor/19805/**
           if-no-files-found: warn
           retention-days: 14
       - name: Upload build log tail
