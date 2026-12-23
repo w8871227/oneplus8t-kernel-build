@@ -50,8 +50,31 @@ for sym in SND_SOC_AK4376; do
   fi
 done
 
-# Avoid -Werror breaking on newer clang warnings in legacy QC/OPLUS audio code
-find "$K/techpack/audio" -type f \( -name Kbuild -o -name Makefile \) -exec sed -i 's/[[:space:]]*-Werror//g' {} +
+# Avoid -Werror breaking on newer clang warnings in legacy QC/OPLUS audio code;
+# clang does not support -Wmaybe-uninitialized (GCC-only name).
+find "$K/techpack/audio" -type f \( -name Kbuild -o -name Makefile \) -exec sed -i \
+  -e 's/[[:space:]]*-Werror//g' \
+  -e 's/-Wmaybe-uninitialized/-Wuninitialized/g' {} +
+
+# OPLUS appends a second `.bss : { RTIC_BSS }` output section after _end in
+# vmlinux.lds.S, which lld places far away from .text and breaks relocations
+# (R_AARCH64_ADR_PREL_PG_HI21 out of range). Fold .bss.rtic into the main BSS.
+python3 - "$K/arch/arm64/kernel/vmlinux.lds.S" "$K/include/asm-generic/vmlinux.lds.h" <<'PY'
+import sys
+lds, hdr = sys.argv[1], sys.argv[2]
+s = open(lds).read()
+block = "\t.bss : {\t\t\t/* bss segment\t\t*/\n         RTIC_BSS\n\t}\n"
+if block in s:
+    s = s.replace(block, "", 1)
+    open(lds, "w").write(s)
+h = open(hdr).read()
+if "KEEP(*(.bss.rtic))" not in h:
+    old = "\t\t*(BSS_MAIN)\t\t\t\t\t\t\\\n"
+    new = old + "\t\tKEEP(*(.bss.rtic))\t\t\t\t\t\\\n"
+    if old in h:
+        h = h.replace(old, new, 1)
+        open(hdr, "w").write(h)
+PY
 
 # smartpa_pm.c links against set/get_smartpa_pm_*_apr defined in q6afe.c,
 # but upstream marks them static while still EXPORT_SYMBOL'ing them.
@@ -84,7 +107,8 @@ find "$K/techpack/audio/oplus_codecs" -type f -name Kbuild -exec sed -i \
   -e 's/^obj-m +=/obj-y +=/' \
   -e 's/^[[:space:]]*obj-m +=/obj-y +=/' \
   -e 's#AUDIO_BLD_DIR := \$(shell pwd)/kernel/msm-4.19#AUDIO_BLD_DIR := $(srctree)#' \
-  -e 's/[[:space:]]*-Werror//g' {} +
+  -e 's/[[:space:]]*-Werror//g' \
+  -e 's/-Wmaybe-uninitialized/-Wuninitialized/g' {} +
 
 # Hook OPLUS codecs into the techpack audio build (after asoc)
 if ! grep -q 'oplus_codecs' "$K/techpack/audio/Makefile"; then
