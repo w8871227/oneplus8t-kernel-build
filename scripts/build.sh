@@ -12,11 +12,21 @@ export LLVM=1
 export CROSS_COMPILE=aarch64-linux-gnu-
 export CLANG_TRIPLE=aarch64-linux-gnu-
 
+if command -v ccache >/dev/null 2>&1; then
+  CC_BIN="ccache clang"
+else
+  CC_BIN="clang"
+fi
+
+KCFLAGS_VALUE="-Wno-error=strict-prototypes -Wno-error=implicit-int -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=designated-init -Wno-error=date-time -Wno-error=unknown-warning-option"
+
 MAKE_ARGS=(
   O=out
   ARCH=arm64
   LLVM=1
-  CC=clang
+  CC="$CC_BIN"
+  KCFLAGS="$KCFLAGS_VALUE"
+  OBJDUMP=aarch64-linux-gnu-objdump
   CROSS_COMPILE="$CROSS_COMPILE"
   CLANG_TRIPLE="$CLANG_TRIPLE"
 )

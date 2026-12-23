@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc flex cpio libelf-dev libssl-dev libncurses-dev \
             device-tree-compiler gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
-            lz4 xz-utils zstd python-is-python3
+            lz4 xz-utils zstd python-is-python3 ccache
           df -h
       - name: Checkout action repository
         uses: actions/checkout@v4
@@ -66,7 +66,18 @@ jobs:
             "$ROOT/kernel/msm-4.19/techpack/"
           echo "dangling_symlinks=$(find "$ROOT/kernel/msm-4.19" -xtype l 2>/dev/null | wc -l)"
           df -h
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ github.ref_name }}-${{ github.run_number }}
+          restore-keys: |
+            ccache-${{ github.ref_name }}-
       - name: Build kernel
+        env:
+          CCACHE_DIR: /home/runner/.ccache
+          CCACHE_COMPILERCHECK: content
+          CCACHE_MAXSIZE: 2G
         run: |
           bash action-repo/scripts/build.sh "$GITHUB_WORKSPACE/tree" "${{ inputs.mode || 'baseline' }}"
       - name: Upload artifacts
