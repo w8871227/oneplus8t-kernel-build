@@ -26,7 +26,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc flex cpio libelf-dev libssl-dev libncurses-dev \
+          sudo apt-get install -y bc flex cpio libelf-dev libssl-dev libncurses-dev libxml2 \
             device-tree-compiler gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
             lz4 xz-utils zstd python-is-python3 ccache
           df -h
@@ -42,6 +42,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/clang"
           tar -xzf "$RUNNER_TEMP/clang.tar.gz" -C "$RUNNER_TEMP/clang"
           "$RUNNER_TEMP/clang/bin/clang" --version
+          "$RUNNER_TEMP/clang/bin/ld.lld" --version
           echo "CLANG_BIN=$RUNNER_TEMP/clang/bin" >> "$GITHUB_ENV"
       - name: Checkout OnePlusOSS sources and layout
         run: |
