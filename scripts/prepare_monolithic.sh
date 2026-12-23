@@ -88,6 +88,19 @@ cp -a "$WLAN_SRC/fw-api" "$K/drivers/staging/fw-api"
 # Use the qca6390 profile in in-tree (KERNEL_BUILD=y) mode
 sed -i 's/^[[:space:]]*WLAN_PROFILE := default/WLAN_PROFILE := qca6390/' "$K/drivers/staging/qcacld-3.0/Kbuild"
 
+# qca6390 profile disables IPA offload, but FEATURE_RUNTIME_PM still compiles
+# dp_runtime_suspend() which references IPA_TCL_DATA_RING_IDX unconditionally.
+python3 - "$K/drivers/staging/qca-wifi-host-cmn/dp/wifi3.0/dp_main.c" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = "\t\t\tif (i == IPA_TCL_DATA_RING_IDX)\n\t\t\t\tcontinue;\n"
+new = "#ifdef IPA_OFFLOAD\n" + old + "#endif\n"
+if old in s and new not in s:
+    s = s.replace(old, new, 1)
+    open(p, "w").write(s)
+PY
+
 if ! grep -q 'drivers/staging/qcacld-3.0/Kconfig' "$K/drivers/staging/Kconfig"; then
   echo 'source "drivers/staging/qcacld-3.0/Kconfig"' >> "$K/drivers/staging/Kconfig"
 fi
