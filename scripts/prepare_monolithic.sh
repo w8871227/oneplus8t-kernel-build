@@ -123,6 +123,8 @@ cp -a "$WLAN_SRC/fw-api" "$K/drivers/staging/fw-api"
 
 # Use the qca6390 profile in in-tree (KERNEL_BUILD=y) mode
 sed -i 's/^[[:space:]]*WLAN_PROFILE := default/WLAN_PROFILE := qca6390/' "$K/drivers/staging/qcacld-3.0/Kbuild"
+# clang does not support GCC's -Wmaybe-uninitialized
+sed -i 's/-Wmaybe-uninitialized/-Wuninitialized/g' "$K/drivers/staging/qcacld-3.0/Kbuild"
 
 # qca6390 profile enables WLAN_SYSFS but not WLAN_POWER_DEBUG, leaving
 # hdd_sysfs_create_driver_root_obj() declared but compiled out.
