@@ -143,6 +143,79 @@ if old in s and new not in s:
     open(p, "w").write(s)
 PY
 
+# With CONFIG_MODULES=n, stock userspace's "modprobe qca_cld3_qca6390"
+# fails and nothing writes the built-in driver's /sys/kernel/boot_wlan
+# trigger, so wlan never initializes. Auto-load it from a delayed work with
+# retries (userspace/CNSS firmware must be ready first).
+python3 - "$K/drivers/staging/qcacld-3.0/core/hdd/src/wlan_hdd_main.c" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = """#else
+static int __init hdd_module_init(void)
+{
+\tint ret = -EINVAL;
+
+\tret = wlan_init_sysfs();
+\tif (ret)
+\t\thdd_err("Failed to create sysfs entry");
+
+\treturn ret;
+}
+#endif"""
+new = """#else
+static void hdd_auto_load_work(struct work_struct *work);
+static DECLARE_DELAYED_WORK(hdd_auto_load_delayed_work, hdd_auto_load_work);
+static int hdd_auto_load_retries;
+
+static void hdd_auto_load_work(struct work_struct *work)
+{
+\tint ret;
+
+\tif (wlan_loader && wlan_loader->loaded_state)
+\t\treturn;
+
+\tret = hdd_driver_load();
+\tif (!ret) {
+\t\tif (wlan_loader)
+\t\t\twlan_loader->loaded_state = MODULE_INITIALIZED;
+\t\treturn;
+\t}
+
+\thdd_err("auto load wlan driver failed: %d (attempt %d)",
+\t\tret, hdd_auto_load_retries + 1);
+\tif (++hdd_auto_load_retries < 30)
+\t\tschedule_delayed_work(&hdd_auto_load_delayed_work,
+\t\t\t\t      msecs_to_jiffies(2000));
+}
+
+static int __init hdd_module_init(void)
+{
+\tint ret = -EINVAL;
+
+\tret = wlan_init_sysfs();
+\tif (ret) {
+\t\thdd_err("Failed to create sysfs entry");
+\t\treturn ret;
+\t}
+
+\t/*
+\t * In modular builds userspace's modprobe loads wlan.ko; with
+\t * CONFIG_MODULES=n the built-in driver needs to load itself once
+\t * userspace and CNSS firmware are available.
+\t */
+\tschedule_delayed_work(&hdd_auto_load_delayed_work, msecs_to_jiffies(5000));
+\treturn ret;
+}
+#endif"""
+if old in s and "hdd_auto_load_work" not in s:
+    s = s.replace(old, new, 1)
+    if "#include <linux/workqueue.h>" not in s:
+        s = s.replace("#include <linux/kernel.h>\n",
+                      "#include <linux/kernel.h>\n#include <linux/workqueue.h>\n#include <linux/jiffies.h>\n", 1)
+    open(p, "w").write(s)
+PY
+
 if ! grep -q 'drivers/staging/qcacld-3.0/Kconfig' "$K/drivers/staging/Kconfig"; then
   echo 'source "drivers/staging/qcacld-3.0/Kconfig"' >> "$K/drivers/staging/Kconfig"
 fi
