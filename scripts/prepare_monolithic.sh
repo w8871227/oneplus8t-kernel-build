@@ -198,8 +198,24 @@ def replace_once(path, old, new):
 
 
 session, parser = sys.argv[1], sys.argv[2]
-replace_once(session, "\tstruct vs_transport *transport;\n", "")
-replace_once(session, "\ttransport = session->transport;\n\n", "")
+replace_once(session, """int vs_session_handle_message(struct vs_session_device *session,
+\t\tstruct vs_mbuf *mbuf, vs_service_id_t service_id)
+{
+\tstruct vs_service_device *service;
+\tstruct vs_transport *transport;
+\tunsigned long flags;
+
+\ttransport = session->transport;
+
+\tservice = vs_session_get_service(session, service_id);
+""", """int vs_session_handle_message(struct vs_session_device *session,
+\t\tstruct vs_mbuf *mbuf, vs_service_id_t service_id)
+{
+\tstruct vs_service_device *service;
+\tunsigned long flags;
+
+\tservice = vs_session_get_service(session, service_id);
+""")
 replace_once(parser, "\t\t   uint8_t mdie[]);",
              "\t\t   uint8_t mdie[SIR_MDIE_SIZE]);")
 PY
