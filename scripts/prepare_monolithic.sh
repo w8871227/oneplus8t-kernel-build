@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Convert the OnePlus 8T OOS 13.1 kernel build to a fully monolithic build
+# (all stock modules built into the kernel, CONFIG_MODULES=n).
+set -euo pipefail
+
+ROOT="${1:?usage: prepare_monolithic.sh <tree-root>}"
+K="$ROOT/kernel/msm-4.19"
+V="$ROOT/vendor"
+CFG="$K/out/.config"
+
+WLAN_SRC="$V/qcom/opensource/wlan"
+AUDIO_SRC="$V/qcom/opensource/audio-kernel"
+DM_SRC="$V/qcom/opensource/data-kernel"
+OPLUS_AUDIO="$V/oplus/kernel_4.19/audio"
+
+cfg() { "$K/scripts/config" --file "$CFG" "$@"; }
+
+echo "=== [monolithic] kernel config ==="
+# Disable loadable modules entirely (this also disables MODVERSIONS / MODULE_SIG)
+cfg -d MODULES || true
+cfg -d MODVERSIONS || true
+cfg -d MODULE_SIG || true
+cfg -d MODULE_SIG_FORCE || true
+# WLAN in-tree
+cfg -e QCA_CLD_WLAN
+# Keep optional/unrelated stock modules out of the way (not needed on 8T daily use)
+for sym in QCOM_LLCC_PERFMON MSM_RDBG DVB_MPQ DVB_MPQ_DEMUX WIL6210 MSM_11AD WIGIG_SENSING_SPI; do
+  cfg -d "$sym" || true
+done
+
+echo "=== [monolithic] audio techpack ==="
+rm -rf "$K/techpack/audio"
+cp -a "$AUDIO_SRC" "$K/techpack/audio"
+
+# Fix hardcoded Android-tree paths for in-tree kbuild
+grep -rlF 'KDIR := $(TOP)/kernel/msm-4.19' "$K/techpack/audio" | while read -r f; do
+  sed -i 's#KDIR := \$(TOP)/kernel/msm-4.19#KDIR := $(srctree)#' "$f"
+done
+grep -rlF 'AUDIO_BLD_DIR := $(shell pwd)/kernel/msm-4.19' "$K/techpack/audio" | while read -r f; do
+  sed -i 's#AUDIO_BLD_DIR := \$(shell pwd)/kernel/msm-4.19#AUDIO_BLD_DIR := $(srctree)#' "$f"
+done
+
+# Build all audio sub-modules as built-in
+sed -i 's/=m[[:space:]]*$/=y/' "$K/techpack/audio/config/konaauto.conf"
+
+# Stock Android build defined these in the module Kbuild; make sure C macros exist too
+for sym in SND_SOC_AK4376; do
+  if ! grep -q "^#define CONFIG_${sym} " "$K/techpack/audio/config/konaautoconf.h"; then
+    echo "#define CONFIG_${sym} 1" >> "$K/techpack/audio/config/konaautoconf.h"
+  fi
+done
+
+# Avoid -Werror breaking on newer clang warnings in legacy QC/OPLUS audio code
+find "$K/techpack/audio" -type f \( -name Kbuild -o -name Makefile \) -exec sed -i 's/[[:space:]]*-Werror//g' {} +
+
+# OPLUS audio codecs (ak4376 / tfa98xx-v6 / max989xx / audio_extend)
+mkdir -p "$K/techpack/audio/oplus_codecs"
+cp -a "$OPLUS_AUDIO/codecs/ak4376" "$K/techpack/audio/oplus_codecs/ak4376"
+cp -a "$OPLUS_AUDIO/codecs/smartpa_pm" "$K/techpack/audio/oplus_codecs/smartpa_pm"
+cp -a "$OPLUS_AUDIO/codecs/tfa98xx-v6" "$K/techpack/audio/oplus_codecs/tfa98xx-v6"
+cp -a "$OPLUS_AUDIO/codecs/max989xx" "$K/techpack/audio/oplus_codecs/max989xx"
+cp -a "$OPLUS_AUDIO/driver" "$K/techpack/audio/oplus_codecs/audio_extend"
+
+cat > "$K/techpack/audio/oplus_codecs/Kbuild" <<'EOF'
+obj-y += audio_extend/
+obj-y += max989xx/
+obj-y += tfa98xx-v6/
+obj-y += ak4376/
+EOF
+
+find "$K/techpack/audio/oplus_codecs" -type f -name Kbuild -exec sed -i \
+  -e 's/^obj-m +=/obj-y +=/' \
+  -e 's/^[[:space:]]*obj-m +=/obj-y +=/' \
+  -e 's#AUDIO_BLD_DIR := \$(shell pwd)/kernel/msm-4.19#AUDIO_BLD_DIR := $(srctree)#' \
+  -e 's/[[:space:]]*-Werror//g' {} +
+
+# Hook OPLUS codecs into the techpack audio build (after asoc)
+if ! grep -q 'oplus_codecs' "$K/techpack/audio/Makefile"; then
+  echo 'obj-y += oplus_codecs/' >> "$K/techpack/audio/Makefile"
+fi
+
+echo "=== [monolithic] WLAN (qcacld qca6390) ==="
+rm -rf "$K/drivers/staging/qcacld-3.0" "$K/drivers/staging/qca-wifi-host-cmn" "$K/drivers/staging/fw-api"
+cp -a "$WLAN_SRC/qcacld-3.0" "$K/drivers/staging/qcacld-3.0"
+cp -a "$WLAN_SRC/qca-wifi-host-cmn" "$K/drivers/staging/qca-wifi-host-cmn"
+cp -a "$WLAN_SRC/fw-api" "$K/drivers/staging/fw-api"
+
+# Use the qca6390 profile in in-tree (KERNEL_BUILD=y) mode
+sed -i 's/^[[:space:]]*WLAN_PROFILE := default/WLAN_PROFILE := qca6390/' "$K/drivers/staging/qcacld-3.0/Kbuild"
+
+if ! grep -q 'drivers/staging/qcacld-3.0/Kconfig' "$K/drivers/staging/Kconfig"; then
+  echo 'source "drivers/staging/qcacld-3.0/Kconfig"' >> "$K/drivers/staging/Kconfig"
+fi
+if ! grep -q 'qcacld-3.0' "$K/drivers/staging/Makefile"; then
+  echo 'obj-$(CONFIG_QCA_CLD_WLAN) += qcacld-3.0/' >> "$K/drivers/staging/Makefile"
+fi
+
+echo "=== [monolithic] rmnet_shs / rmnet_perf ==="
+rm -rf "$K/drivers/net/rmnet"
+mkdir -p "$K/drivers/net/rmnet"
+cp -a "$DM_SRC/drivers/rmnet/perf" "$K/drivers/net/rmnet/perf"
+cp -a "$DM_SRC/drivers/rmnet/shs" "$K/drivers/net/rmnet/shs"
+sed -i 's/^obj-m +=/obj-y +=/' "$K/drivers/net/rmnet/perf/Kbuild" "$K/drivers/net/rmnet/shs/Kbuild"
+cat > "$K/drivers/net/rmnet/Kbuild" <<'EOF'
+obj-y += perf/
+obj-y += shs/
+EOF
+if ! grep -q 'rmnet/' "$K/drivers/net/Makefile"; then
+  echo 'obj-y += rmnet/' >> "$K/drivers/net/Makefile"
+fi
+
+echo "=== [monolithic] done ==="

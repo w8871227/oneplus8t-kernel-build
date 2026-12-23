@@ -9,7 +9,6 @@ export PATH="${CLANG_BIN:-}:$PATH"
 export ARCH=arm64
 export BRAND_SHOW_FLAG=oneplus
 export LLVM=1
-export LLVM_IAS=1
 export CROSS_COMPILE=aarch64-linux-gnu-
 export CLANG_TRIPLE=aarch64-linux-gnu-
 
@@ -17,7 +16,6 @@ MAKE_ARGS=(
   O=out
   ARCH=arm64
   LLVM=1
-  LLVM_IAS=1
   CC=clang
   CROSS_COMPILE="$CROSS_COMPILE"
   CLANG_TRIPLE="$CLANG_TRIPLE"
