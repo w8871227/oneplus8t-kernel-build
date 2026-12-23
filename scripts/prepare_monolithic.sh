@@ -53,6 +53,18 @@ done
 # Avoid -Werror breaking on newer clang warnings in legacy QC/OPLUS audio code
 find "$K/techpack/audio" -type f \( -name Kbuild -o -name Makefile \) -exec sed -i 's/[[:space:]]*-Werror//g' {} +
 
+# smartpa_pm.c links against set/get_smartpa_pm_*_apr defined in q6afe.c,
+# but upstream marks them static while still EXPORT_SYMBOL'ing them.
+python3 - "$K/techpack/audio/dsp/q6afe.c" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+for fn in ("set_smartpa_pm_status_apr", "get_smartpa_pm_result_apr"):
+    s = s.replace("static int " + fn + "(void *buf, int cmd_size)",
+                  "int " + fn + "(void *buf, int cmd_size)")
+open(p, "w").write(s)
+PY
+
 # OPLUS audio codecs (ak4376 / tfa98xx-v6 / max989xx / audio_extend)
 mkdir -p "$K/techpack/audio/oplus_codecs"
 cp -a "$OPLUS_AUDIO/codecs/ak4376" "$K/techpack/audio/oplus_codecs/ak4376"
@@ -87,6 +99,10 @@ cp -a "$WLAN_SRC/fw-api" "$K/drivers/staging/fw-api"
 
 # Use the qca6390 profile in in-tree (KERNEL_BUILD=y) mode
 sed -i 's/^[[:space:]]*WLAN_PROFILE := default/WLAN_PROFILE := qca6390/' "$K/drivers/staging/qcacld-3.0/Kbuild"
+
+# qca6390 profile enables WLAN_SYSFS but not WLAN_POWER_DEBUG, leaving
+# hdd_sysfs_create_driver_root_obj() declared but compiled out.
+echo 'CONFIG_WLAN_POWER_DEBUG := y' >> "$K/drivers/staging/qcacld-3.0/configs/qca6390_defconfig"
 
 # qca6390 profile disables IPA offload, but FEATURE_RUNTIME_PM still compiles
 # dp_runtime_suspend() which references IPA_TCL_DATA_RING_IDX unconditionally.
