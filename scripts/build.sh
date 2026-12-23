@@ -36,6 +36,23 @@ clang --version | head -2
 ld.lld --version | head -1
 aarch64-linux-gnu-gcc --version | head -1
 
+# OPLUS Android build normally passes all feature variables from the product
+# configuration into the kernel make invocation. Export them here so that
+# sub-directory Makefiles (ifeq/ifneq checks) see the same values as CFLAGS.
+if [ -f "$K/oplus_native_features.mk" ]; then
+  while IFS= read -r line; do
+    case "$line" in
+      ''|\#*) continue ;;
+      *=*)
+        name="${line%%=*}"
+        value="${line#*=}"
+        export "$name=$value"
+        ;;
+    esac
+  done < "$K/oplus_native_features.mk"
+fi
+echo "OPLUS_FEATURE_UFSPLUS=${OPLUS_FEATURE_UFSPLUS:-<unset>} OPLUS_FEATURE_MEMLEAK_DETECT=${OPLUS_FEATURE_MEMLEAK_DETECT:-<unset>} OPLUS_FEATURE_PROCESS_RECLAIM=${OPLUS_FEATURE_PROCESS_RECLAIM:-<unset>}"
+
 echo "=== symlink sanity ==="
 DANGLING=$(find "$K" -xtype l 2>/dev/null | wc -l)
 echo "dangling symlinks: $DANGLING"
@@ -76,6 +93,7 @@ if [ "$MODE" = "monolithic" ]; then
 fi
 
 make "${MAKE_ARGS[@]}" olddefconfig
+cp out/.config out/config.txt
 
 echo "=== build ==="
 make -j"$(nproc)" "${MAKE_ARGS[@]}" Image.gz dtbs

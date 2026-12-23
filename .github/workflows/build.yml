@@ -6,7 +6,7 @@ on:
       mode:
         description: "Build mode: baseline or monolithic"
         required: true
-        default: "baseline"
+        default: "monolithic"
         type: choice
         options:
           - baseline
@@ -79,7 +79,7 @@ jobs:
           CCACHE_COMPILERCHECK: content
           CCACHE_MAXSIZE: 2G
         run: |
-          bash action-repo/scripts/build.sh "$GITHUB_WORKSPACE/tree" "${{ inputs.mode || 'baseline' }}"
+          bash action-repo/scripts/build.sh "$GITHUB_WORKSPACE/tree" "${{ inputs.mode || 'monolithic' }}"
       - name: Save ccache
         if: always()
         uses: actions/cache/save@v4
@@ -96,7 +96,7 @@ jobs:
             tree/kernel/msm-4.19/out/arch/arm64/boot/Image.gz
             tree/kernel/msm-4.19/out/vmlinux
             tree/kernel/msm-4.19/out/System.map
-            tree/kernel/msm-4.19/out/.config
+            tree/kernel/msm-4.19/out/config.txt
             tree/kernel/msm-4.19/out/arch/arm64/boot/dts/vendor/19805/**
           if-no-files-found: warn
           retention-days: 14
@@ -106,6 +106,6 @@ jobs:
         with:
           name: failed-logs-${{ github.run_number }}
           path: |
-            tree/kernel/msm-4.19/out/.config
+            tree/kernel/msm-4.19/out/config.txt
           if-no-files-found: ignore
           retention-days: 7
