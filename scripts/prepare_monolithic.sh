@@ -125,6 +125,10 @@ cp -a "$WLAN_SRC/fw-api" "$K/drivers/staging/fw-api"
 sed -i 's/^[[:space:]]*WLAN_PROFILE := default/WLAN_PROFILE := qca6390/' "$K/drivers/staging/qcacld-3.0/Kbuild"
 # clang does not support GCC's -Wmaybe-uninitialized
 sed -i 's/-Wmaybe-uninitialized/-Wuninitialized/g' "$K/drivers/staging/qcacld-3.0/Kbuild"
+# Clang 16 enables -Wunused-but-set-variable in this legacy driver, which
+# has many configuration-specific dead stores. Keep the diagnostics visible
+# without allowing them to fail the whole kernel build; scope this to qcacld.
+echo 'cppflags-y += -Wno-error=unused-but-set-variable' >> "$K/drivers/staging/qcacld-3.0/Kbuild"
 
 # qca6390 profile enables WLAN_SYSFS but not WLAN_POWER_DEBUG, leaving
 # hdd_sysfs_create_driver_root_obj() declared but compiled out.
