@@ -90,6 +90,7 @@ jobs:
             tree/kernel/msm-4.19/out/vmlinux
             tree/kernel/msm-4.19/out/System.map
             tree/kernel/msm-4.19/out/config.txt
+            tree/kernel/msm-4.19/out/dtb
             tree/kernel/msm-4.19/out/arch/arm64/boot/dts/vendor/19805/**
           if-no-files-found: warn
           retention-days: 14

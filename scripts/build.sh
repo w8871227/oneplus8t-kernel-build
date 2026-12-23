@@ -98,6 +98,17 @@ cp out/.config out/config.txt
 echo "=== build ==="
 make -j"$(nproc)" "${MAKE_ARGS[@]}" Image.gz dtbs
 
+# Assemble the single concatenated dtb expected by the boot image / AnyKernel3
+# (stock order for 19805: kona-v2.1.dtb, kona-v2.dtb, kona.dtb).
+DTS_OUT="out/arch/arm64/boot/dts/vendor/19805"
+if [ -f "$DTS_OUT/kona-v2.1.dtb" ] && [ -f "$DTS_OUT/kona-v2.dtb" ] && [ -f "$DTS_OUT/kona.dtb" ]; then
+  cat "$DTS_OUT/kona-v2.1.dtb" "$DTS_OUT/kona-v2.dtb" "$DTS_OUT/kona.dtb" > out/dtb
+  echo "combined dtb: $(stat -c%s out/dtb) bytes"
+else
+  echo "ERROR: expected 19805 dtbs not found" >&2
+  exit 1
+fi
+
 echo "=== build outputs ==="
 ls -lh out/arch/arm64/boot/Image* out/vmlinux out/System.map 2>/dev/null || true
 find out/arch/arm64/boot/dts -name '*.dtb' -o -name '*.dtbo' 2>/dev/null | head -50
