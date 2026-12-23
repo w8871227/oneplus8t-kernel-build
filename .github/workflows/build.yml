@@ -20,7 +20,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 350
     steps:
       - name: Install build dependencies
@@ -31,7 +31,7 @@ jobs:
             lz4 xz-utils zstd python-is-python3 ccache
           df -h
       - name: Checkout action repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: action-repo
       - name: Download AOSP clang r399163b
@@ -60,10 +60,10 @@ jobs:
           echo "dangling_symlinks=$(find "$ROOT/kernel/msm-4.19" -xtype l 2>/dev/null | wc -l)"
           df -h
       - name: Restore ccache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.ccache
-          key: ccache-${{ github.ref_name }}-${{ github.run_number }}
+          key: ccache-${{ github.ref_name }}-${{ github.run_number }}-${{ github.run_attempt }}
           restore-keys: |
             ccache-${{ github.ref_name }}-
       - name: Build kernel
@@ -75,13 +75,13 @@ jobs:
           bash action-repo/scripts/build.sh "$GITHUB_WORKSPACE/tree" "${{ inputs.mode || 'monolithic' }}"
       - name: Save ccache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.ccache
-          key: ccache-${{ github.ref_name }}-${{ github.run_number }}
+          key: ccache-${{ github.ref_name }}-${{ github.run_number }}-${{ github.run_attempt }}
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: oneplus8t-kernel-${{ github.run_number }}
           path: |
@@ -96,7 +96,7 @@ jobs:
           retention-days: 14
       - name: Upload build log tail
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: failed-logs-${{ github.run_number }}
           path: |

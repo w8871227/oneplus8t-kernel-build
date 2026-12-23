@@ -75,12 +75,13 @@ $ROOT/
     不要加入 `-Wno-error=designated-init`（clang 11 不识别该告警名，会持续刷 `unknown warning option`）。
   - `scripts/config -d DEBUG_INFO` 省磁盘/内存；`-e BUILD_ARM64_DT_OVERLAY` 走 dtbo 构建路径。
 - runner 安装依赖：`bc flex cpio libelf-dev libssl-dev libncurses-dev device-tree-compiler gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi lz4 xz-utils zstd python-is-python3 ccache`。
+- CI 运行环境已升级到 Ubuntu 26.04，使用 `actions/checkout@v7`、`actions/cache@v6` 和 `actions/upload-artifact@v7`；ccache key 包含 `run_attempt`，支持同一运行重试。
 - ccache：`~/.ccache`，`CCACHE_COMPILERCHECK=content`，`CCACHE_MAXSIZE=2G`；`Restore ccache` 与 `Save ccache (if: always())` 保证失败也能保存。
 
 ### 1.3 已移除/注意的 workflow 细节
 
 - 用户明确要求删除 `Free disk space` 步骤（耗时且 GitHub runner 空间够用），已删除。
-- `upload-artifact@v4` 默认排除隐藏文件，所以构建后把 `out/.config` 复制为 `out/config.txt` 再上传；失败时的 `failed-logs-<N>` artifact 也上传 `config.txt`。
+- `upload-artifact@v7` 默认排除隐藏文件，所以构建后把 `out/.config` 复制为 `out/config.txt` 再上传；失败时的 `failed-logs-<N>` artifact 也上传 `config.txt`。
 - 产物上传路径包括：
   - `tree/kernel/msm-4.19/out/arch/arm64/boot/Image`
   - `Image.gz`
