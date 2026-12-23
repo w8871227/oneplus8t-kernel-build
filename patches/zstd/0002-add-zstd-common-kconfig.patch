@@ -1,0 +1,23 @@
+diff --git a/lib/Kconfig b/lib/Kconfig
+index a7f2508bb..991356293 100644
+--- a/lib/Kconfig
++++ b/lib/Kconfig
+@@ -268,12 +268,16 @@ config LZ4HC_COMPRESS
+ config LZ4_DECOMPRESS
+ 	tristate
+ 
+-config ZSTD_COMPRESS
++config ZSTD_COMMON
+ 	select XXHASH
+ 	tristate
+ 
++config ZSTD_COMPRESS
++	select ZSTD_COMMON
++	tristate
++
+ config ZSTD_DECOMPRESS
+-	select XXHASH
++	select ZSTD_COMMON
+ 	tristate
+ 
+ source "lib/xz/Kconfig"

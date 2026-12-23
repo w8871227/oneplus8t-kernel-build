@@ -1,0 +1,476 @@
+diff --git a/crypto/zstd.c b/crypto/zstd.c
+index f6f5de75b..49fe99cbd 100644
+--- a/crypto/zstd.c
++++ b/crypto/zstd.c
+@@ -23,25 +23,25 @@
+ #include <crypto/internal/scompress.h>
+ 
+ 
+-#define ZSTD_DEF_LEVEL	1
++#define ZSTD_DEF_LEVEL	3
+ 
+ struct zstd_ctx {
+-	ZSTD_CCtx *cctx;
+-	ZSTD_DCtx *dctx;
++	zstd_cctx *cctx;
++	zstd_dctx *dctx;
+ 	void *cwksp;
+ 	void *dwksp;
+ };
+ 
+-static ZSTD_parameters zstd_params(void)
++static zstd_parameters zstd_params(void)
+ {
+-	return ZSTD_getParams(ZSTD_DEF_LEVEL, 0, 0);
++	return zstd_get_params(ZSTD_DEF_LEVEL, 0);
+ }
+ 
+ static int zstd_comp_init(struct zstd_ctx *ctx)
+ {
+ 	int ret = 0;
+-	const ZSTD_parameters params = zstd_params();
+-	const size_t wksp_size = ZSTD_CCtxWorkspaceBound(params.cParams);
++	const zstd_parameters params = zstd_params();
++	const size_t wksp_size = zstd_cctx_workspace_bound(&params.cParams);
+ 
+ 	ctx->cwksp = vzalloc(wksp_size);
+ 	if (!ctx->cwksp) {
+@@ -49,7 +49,7 @@ static int zstd_comp_init(struct zstd_ctx *ctx)
+ 		goto out;
+ 	}
+ 
+-	ctx->cctx = ZSTD_initCCtx(ctx->cwksp, wksp_size);
++	ctx->cctx = zstd_init_cctx(ctx->cwksp, wksp_size);
+ 	if (!ctx->cctx) {
+ 		ret = -EINVAL;
+ 		goto out_free;
+@@ -64,7 +64,7 @@ static int zstd_comp_init(struct zstd_ctx *ctx)
+ static int zstd_decomp_init(struct zstd_ctx *ctx)
+ {
+ 	int ret = 0;
+-	const size_t wksp_size = ZSTD_DCtxWorkspaceBound();
++	const size_t wksp_size = zstd_dctx_workspace_bound();
+ 
+ 	ctx->dwksp = vzalloc(wksp_size);
+ 	if (!ctx->dwksp) {
+@@ -72,7 +72,7 @@ static int zstd_decomp_init(struct zstd_ctx *ctx)
+ 		goto out;
+ 	}
+ 
+-	ctx->dctx = ZSTD_initDCtx(ctx->dwksp, wksp_size);
++	ctx->dctx = zstd_init_dctx(ctx->dwksp, wksp_size);
+ 	if (!ctx->dctx) {
+ 		ret = -EINVAL;
+ 		goto out_free;
+@@ -160,10 +160,10 @@ static int __zstd_compress(const u8 *src, unsigned int slen,
+ {
+ 	size_t out_len;
+ 	struct zstd_ctx *zctx = ctx;
+-	const ZSTD_parameters params = zstd_params();
++	const zstd_parameters params = zstd_params();
+ 
+-	out_len = ZSTD_compressCCtx(zctx->cctx, dst, *dlen, src, slen, params);
+-	if (ZSTD_isError(out_len))
++	out_len = zstd_compress_cctx(zctx->cctx, dst, *dlen, src, slen, &params);
++	if (zstd_is_error(out_len))
+ 		return -EINVAL;
+ 	*dlen = out_len;
+ 	return 0;
+@@ -190,8 +190,8 @@ static int __zstd_decompress(const u8 *src, unsigned int slen,
+ 	size_t out_len;
+ 	struct zstd_ctx *zctx = ctx;
+ 
+-	out_len = ZSTD_decompressDCtx(zctx->dctx, dst, *dlen, src, slen);
+-	if (ZSTD_isError(out_len))
++	out_len = zstd_decompress_dctx(zctx->dctx, dst, *dlen, src, slen);
++	if (zstd_is_error(out_len))
+ 		return -EINVAL;
+ 	*dlen = out_len;
+ 	return 0;
+@@ -248,7 +248,6 @@ static int __init zstd_mod_init(void)
+ 	if (ret)
+ 		crypto_unregister_alg(&alg);
+ 
+-	pr_warn("ZSTD_DEF_LEVEL val %d\n", ZSTD_DEF_LEVEL);
+ 	return ret;
+ }
+ 
+diff --git a/fs/btrfs/zstd.c b/fs/btrfs/zstd.c
+index af6ec5997..5e6bda4f6 100644
+--- a/fs/btrfs/zstd.c
++++ b/fs/btrfs/zstd.c
+@@ -21,10 +21,10 @@
+ #define ZSTD_BTRFS_MAX_INPUT (1 << ZSTD_BTRFS_MAX_WINDOWLOG)
+ #define ZSTD_BTRFS_DEFAULT_LEVEL 3
+ 
+-static ZSTD_parameters zstd_get_btrfs_parameters(size_t src_len)
++static zstd_parameters zstd_get_btrfs_parameters(size_t src_len)
+ {
+-	ZSTD_parameters params = ZSTD_getParams(ZSTD_BTRFS_DEFAULT_LEVEL,
+-						src_len, 0);
++	zstd_parameters params = zstd_get_params(ZSTD_BTRFS_DEFAULT_LEVEL,
++						    src_len);
+ 
+ 	if (params.cParams.windowLog > ZSTD_BTRFS_MAX_WINDOWLOG)
+ 		params.cParams.windowLog = ZSTD_BTRFS_MAX_WINDOWLOG;
+@@ -37,8 +37,8 @@ struct workspace {
+ 	size_t size;
+ 	char *buf;
+ 	struct list_head list;
+-	ZSTD_inBuffer in_buf;
+-	ZSTD_outBuffer out_buf;
++	zstd_in_buffer in_buf;
++	zstd_out_buffer out_buf;
+ };
+ 
+ static void zstd_free_workspace(struct list_head *ws)
+@@ -52,7 +52,7 @@ static void zstd_free_workspace(struct list_head *ws)
+ 
+ static struct list_head *zstd_alloc_workspace(void)
+ {
+-	ZSTD_parameters params =
++	zstd_parameters params =
+ 			zstd_get_btrfs_parameters(ZSTD_BTRFS_MAX_INPUT);
+ 	struct workspace *workspace;
+ 
+@@ -61,8 +61,8 @@ static struct list_head *zstd_alloc_workspace(void)
+ 		return ERR_PTR(-ENOMEM);
+ 
+ 	workspace->size = max_t(size_t,
+-			ZSTD_CStreamWorkspaceBound(params.cParams),
+-			ZSTD_DStreamWorkspaceBound(ZSTD_BTRFS_MAX_INPUT));
++			zstd_cstream_workspace_bound(&params.cParams),
++			zstd_dstream_workspace_bound(ZSTD_BTRFS_MAX_INPUT));
+ 	workspace->mem = kvmalloc(workspace->size, GFP_KERNEL);
+ 	workspace->buf = kmalloc(PAGE_SIZE, GFP_KERNEL);
+ 	if (!workspace->mem || !workspace->buf)
+@@ -85,7 +85,7 @@ static int zstd_compress_pages(struct list_head *ws,
+ 		unsigned long *total_out)
+ {
+ 	struct workspace *workspace = list_entry(ws, struct workspace, list);
+-	ZSTD_CStream *stream;
++	zstd_cstream *stream;
+ 	int ret = 0;
+ 	int nr_pages = 0;
+ 	struct page *in_page = NULL;  /* The current page to read */
+@@ -95,17 +95,17 @@ static int zstd_compress_pages(struct list_head *ws,
+ 	unsigned long len = *total_out;
+ 	const unsigned long nr_dest_pages = *out_pages;
+ 	unsigned long max_out = nr_dest_pages * PAGE_SIZE;
+-	ZSTD_parameters params = zstd_get_btrfs_parameters(len);
++	zstd_parameters params = zstd_get_btrfs_parameters(len);
+ 
+ 	*out_pages = 0;
+ 	*total_out = 0;
+ 	*total_in = 0;
+ 
+ 	/* Initialize the stream */
+-	stream = ZSTD_initCStream(params, len, workspace->mem,
++	stream = zstd_init_cstream(&params, len, workspace->mem,
+ 			workspace->size);
+ 	if (!stream) {
+-		pr_warn("BTRFS: ZSTD_initCStream failed\n");
++		pr_warn("BTRFS: zstd_init_cstream failed\n");
+ 		ret = -EIO;
+ 		goto out;
+ 	}
+@@ -131,11 +131,11 @@ static int zstd_compress_pages(struct list_head *ws,
+ 	while (1) {
+ 		size_t ret2;
+ 
+-		ret2 = ZSTD_compressStream(stream, &workspace->out_buf,
++		ret2 = zstd_compress_stream(stream, &workspace->out_buf,
+ 				&workspace->in_buf);
+-		if (ZSTD_isError(ret2)) {
+-			pr_debug("BTRFS: ZSTD_compressStream returned %d\n",
+-					ZSTD_getErrorCode(ret2));
++		if (zstd_is_error(ret2)) {
++			pr_debug("BTRFS: zstd_compress_stream returned %d\n",
++					zstd_get_error_code(ret2));
+ 			ret = -EIO;
+ 			goto out;
+ 		}
+@@ -200,10 +200,10 @@ static int zstd_compress_pages(struct list_head *ws,
+ 	while (1) {
+ 		size_t ret2;
+ 
+-		ret2 = ZSTD_endStream(stream, &workspace->out_buf);
+-		if (ZSTD_isError(ret2)) {
+-			pr_debug("BTRFS: ZSTD_endStream returned %d\n",
+-					ZSTD_getErrorCode(ret2));
++		ret2 = zstd_end_stream(stream, &workspace->out_buf);
++		if (zstd_is_error(ret2)) {
++			pr_debug("BTRFS: zstd_end_stream returned %d\n",
++					zstd_get_error_code(ret2));
+ 			ret = -EIO;
+ 			goto out;
+ 		}
+@@ -263,17 +263,17 @@ static int zstd_decompress_bio(struct list_head *ws, struct compressed_bio *cb)
+ 	u64 disk_start = cb->start;
+ 	struct bio *orig_bio = cb->orig_bio;
+ 	size_t srclen = cb->compressed_len;
+-	ZSTD_DStream *stream;
++	zstd_dstream *stream;
+ 	int ret = 0;
+ 	unsigned long page_in_index = 0;
+ 	unsigned long total_pages_in = DIV_ROUND_UP(srclen, PAGE_SIZE);
+ 	unsigned long buf_start;
+ 	unsigned long total_out = 0;
+ 
+-	stream = ZSTD_initDStream(
++	stream = zstd_init_dstream(
+ 			ZSTD_BTRFS_MAX_INPUT, workspace->mem, workspace->size);
+ 	if (!stream) {
+-		pr_debug("BTRFS: ZSTD_initDStream failed\n");
++		pr_debug("BTRFS: zstd_init_dstream failed\n");
+ 		ret = -EIO;
+ 		goto done;
+ 	}
+@@ -289,11 +289,11 @@ static int zstd_decompress_bio(struct list_head *ws, struct compressed_bio *cb)
+ 	while (1) {
+ 		size_t ret2;
+ 
+-		ret2 = ZSTD_decompressStream(stream, &workspace->out_buf,
++		ret2 = zstd_decompress_stream(stream, &workspace->out_buf,
+ 				&workspace->in_buf);
+-		if (ZSTD_isError(ret2)) {
+-			pr_debug("BTRFS: ZSTD_decompressStream returned %d\n",
+-					ZSTD_getErrorCode(ret2));
++		if (zstd_is_error(ret2)) {
++			pr_debug("BTRFS: zstd_decompress_stream returned %d\n",
++					zstd_get_error_code(ret2));
+ 			ret = -EIO;
+ 			goto done;
+ 		}
+@@ -340,17 +340,17 @@ static int zstd_decompress(struct list_head *ws, unsigned char *data_in,
+ 		size_t srclen, size_t destlen)
+ {
+ 	struct workspace *workspace = list_entry(ws, struct workspace, list);
+-	ZSTD_DStream *stream;
++	zstd_dstream *stream;
+ 	int ret = 0;
+ 	size_t ret2;
+ 	unsigned long total_out = 0;
+ 	unsigned long pg_offset = 0;
+ 	char *kaddr;
+ 
+-	stream = ZSTD_initDStream(
++	stream = zstd_init_dstream(
+ 			ZSTD_BTRFS_MAX_INPUT, workspace->mem, workspace->size);
+ 	if (!stream) {
+-		pr_warn("BTRFS: ZSTD_initDStream failed\n");
++		pr_warn("BTRFS: zstd_init_dstream failed\n");
+ 		ret = -EIO;
+ 		goto finish;
+ 	}
+@@ -374,15 +374,15 @@ static int zstd_decompress(struct list_head *ws, unsigned char *data_in,
+ 
+ 		/* Check if the frame is over and we still need more input */
+ 		if (ret2 == 0) {
+-			pr_debug("BTRFS: ZSTD_decompressStream ended early\n");
++			pr_debug("BTRFS: zstd_decompress_stream ended early\n");
+ 			ret = -EIO;
+ 			goto finish;
+ 		}
+-		ret2 = ZSTD_decompressStream(stream, &workspace->out_buf,
++		ret2 = zstd_decompress_stream(stream, &workspace->out_buf,
+ 				&workspace->in_buf);
+-		if (ZSTD_isError(ret2)) {
+-			pr_debug("BTRFS: ZSTD_decompressStream returned %d\n",
+-					ZSTD_getErrorCode(ret2));
++		if (zstd_is_error(ret2)) {
++			pr_debug("BTRFS: zstd_decompress_stream returned %d\n",
++					zstd_get_error_code(ret2));
+ 			ret = -EIO;
+ 			goto finish;
+ 		}
+diff --git a/fs/f2fs/compress.c b/fs/f2fs/compress.c
+index d6f622f0c..31483748e 100644
+--- a/fs/f2fs/compress.c
++++ b/fs/f2fs/compress.c
+@@ -291,20 +291,20 @@ static const struct f2fs_compress_ops f2fs_lz4_ops = {
+ 
+ static int zstd_init_compress_ctx(struct compress_ctx *cc)
+ {
+-	ZSTD_parameters params;
+-	ZSTD_CStream *stream;
++	zstd_parameters params;
++	zstd_cstream *stream;
+ 	void *workspace;
+ 	unsigned int workspace_size;
+ 
+-	params = ZSTD_getParams(F2FS_ZSTD_DEFAULT_CLEVEL, cc->rlen, 0);
+-	workspace_size = ZSTD_CStreamWorkspaceBound(params.cParams);
++	params = zstd_get_params(F2FS_ZSTD_DEFAULT_CLEVEL, cc->rlen);
++	workspace_size = zstd_cstream_workspace_bound(&params.cParams);
+ 
+ 	workspace = f2fs_kvmalloc(F2FS_I_SB(cc->inode),
+ 					workspace_size, GFP_NOFS);
+ 	if (!workspace)
+ 		return -ENOMEM;
+ 
+-	stream = ZSTD_initCStream(params, 0, workspace, workspace_size);
++	stream = zstd_init_cstream(&params, 0, workspace, workspace_size);
+ 	if (!stream) {
+ 		printk_ratelimited("%sF2FS-fs (%s): %s ZSTD_initCStream failed\n",
+ 				KERN_ERR, F2FS_I_SB(cc->inode)->sb->s_id,
+@@ -329,9 +329,9 @@ static void zstd_destroy_compress_ctx(struct compress_ctx *cc)
+ 
+ static int zstd_compress_pages(struct compress_ctx *cc)
+ {
+-	ZSTD_CStream *stream = cc->private2;
+-	ZSTD_inBuffer inbuf;
+-	ZSTD_outBuffer outbuf;
++	zstd_cstream *stream = cc->private2;
++	zstd_in_buffer inbuf;
++	zstd_out_buffer outbuf;
+ 	int src_size = cc->rlen;
+ 	int dst_size = src_size - PAGE_SIZE - COMPRESS_HEADER_SIZE;
+ 	int ret;
+@@ -344,19 +344,19 @@ static int zstd_compress_pages(struct compress_ctx *cc)
+ 	outbuf.dst = cc->cbuf->cdata;
+ 	outbuf.size = dst_size;
+ 
+-	ret = ZSTD_compressStream(stream, &outbuf, &inbuf);
+-	if (ZSTD_isError(ret)) {
+-		printk_ratelimited("%sF2FS-fs (%s): %s ZSTD_compressStream failed, ret: %d\n",
++	ret = zstd_compress_stream(stream, &outbuf, &inbuf);
++	if (zstd_is_error(ret)) {
++		printk_ratelimited("%sF2FS-fs (%s): %s zstd_compress_stream failed, ret: %d\n",
+ 				KERN_ERR, F2FS_I_SB(cc->inode)->sb->s_id,
+-				__func__, ZSTD_getErrorCode(ret));
++				__func__, zstd_get_error_code(ret));
+ 		return -EIO;
+ 	}
+ 
+-	ret = ZSTD_endStream(stream, &outbuf);
+-	if (ZSTD_isError(ret)) {
+-		printk_ratelimited("%sF2FS-fs (%s): %s ZSTD_endStream returned %d\n",
++	ret = zstd_end_stream(stream, &outbuf);
++	if (zstd_is_error(ret)) {
++		printk_ratelimited("%sF2FS-fs (%s): %s zstd_end_stream returned %d\n",
+ 				KERN_ERR, F2FS_I_SB(cc->inode)->sb->s_id,
+-				__func__, ZSTD_getErrorCode(ret));
++				__func__, zstd_get_error_code(ret));
+ 		return -EIO;
+ 	}
+ 
+@@ -373,18 +373,18 @@ static int zstd_compress_pages(struct compress_ctx *cc)
+ 
+ static int zstd_init_decompress_ctx(struct decompress_io_ctx *dic)
+ {
+-	ZSTD_DStream *stream;
++	zstd_dstream *stream;
+ 	void *workspace;
+ 	unsigned int workspace_size;
+ 
+-	workspace_size = ZSTD_DStreamWorkspaceBound(MAX_COMPRESS_WINDOW_SIZE);
++	workspace_size = zstd_dstream_workspace_bound(MAX_COMPRESS_WINDOW_SIZE);
+ 
+ 	workspace = f2fs_kvmalloc(F2FS_I_SB(dic->inode),
+ 					workspace_size, GFP_NOFS);
+ 	if (!workspace)
+ 		return -ENOMEM;
+ 
+-	stream = ZSTD_initDStream(MAX_COMPRESS_WINDOW_SIZE,
++	stream = zstd_init_dstream(MAX_COMPRESS_WINDOW_SIZE,
+ 					workspace, workspace_size);
+ 	if (!stream) {
+ 		printk_ratelimited("%sF2FS-fs (%s): %s ZSTD_initDStream failed\n",
+@@ -409,9 +409,9 @@ static void zstd_destroy_decompress_ctx(struct decompress_io_ctx *dic)
+ 
+ static int zstd_decompress_pages(struct decompress_io_ctx *dic)
+ {
+-	ZSTD_DStream *stream = dic->private2;
+-	ZSTD_inBuffer inbuf;
+-	ZSTD_outBuffer outbuf;
++	zstd_dstream *stream = dic->private2;
++	zstd_in_buffer inbuf;
++	zstd_out_buffer outbuf;
+ 	int ret;
+ 
+ 	inbuf.pos = 0;
+@@ -422,11 +422,11 @@ static int zstd_decompress_pages(struct decompress_io_ctx *dic)
+ 	outbuf.dst = dic->rbuf;
+ 	outbuf.size = dic->rlen;
+ 
+-	ret = ZSTD_decompressStream(stream, &outbuf, &inbuf);
+-	if (ZSTD_isError(ret)) {
+-		printk_ratelimited("%sF2FS-fs (%s): %s ZSTD_compressStream failed, ret: %d\n",
++	ret = zstd_decompress_stream(stream, &outbuf, &inbuf);
++	if (zstd_is_error(ret)) {
++		printk_ratelimited("%sF2FS-fs (%s): %s zstd_decompress_stream failed, ret: %d\n",
+ 				KERN_ERR, F2FS_I_SB(dic->inode)->sb->s_id,
+-				__func__, ZSTD_getErrorCode(ret));
++				__func__, zstd_get_error_code(ret));
+ 		return -EIO;
+ 	}
+ 
+diff --git a/fs/pstore/platform.c b/fs/pstore/platform.c
+index 4f07e472c..8472c1a2b 100755
+--- a/fs/pstore/platform.c
++++ b/fs/pstore/platform.c
+@@ -199,7 +199,7 @@ static int zbufsize_842(size_t size)
+ #if IS_ENABLED(CONFIG_PSTORE_ZSTD_COMPRESS)
+ static int zbufsize_zstd(size_t size)
+ {
+-	return ZSTD_compressBound(size);
++	return zstd_compress_bound(size);
+ }
+ #endif
+ 
+diff --git a/fs/squashfs/zstd_wrapper.c b/fs/squashfs/zstd_wrapper.c
+index eeaabf881..004dd1ca6 100644
+--- a/fs/squashfs/zstd_wrapper.c
++++ b/fs/squashfs/zstd_wrapper.c
+@@ -43,7 +43,7 @@ static void *zstd_init(struct squashfs_sb_info *msblk, void *buff)
+ 		goto failed;
+ 	wksp->window_size = max_t(size_t,
+ 			msblk->block_size, SQUASHFS_METADATA_SIZE);
+-	wksp->mem_size = ZSTD_DStreamWorkspaceBound(wksp->window_size);
++	wksp->mem_size = zstd_dstream_workspace_bound(wksp->window_size);
+ 	wksp->mem = vmalloc(wksp->mem_size);
+ 	if (wksp->mem == NULL)
+ 		goto failed;
+@@ -72,14 +72,14 @@ static int zstd_uncompress(struct squashfs_sb_info *msblk, void *strm,
+ 	struct squashfs_page_actor *output)
+ {
+ 	struct workspace *wksp = strm;
+-	ZSTD_DStream *stream;
++	zstd_dstream *stream;
+ 	size_t total_out = 0;
+ 	size_t zstd_err;
+ 	int k = 0;
+-	ZSTD_inBuffer in_buf = { NULL, 0, 0 };
+-	ZSTD_outBuffer out_buf = { NULL, 0, 0 };
++	zstd_in_buffer in_buf = { NULL, 0, 0 };
++	zstd_out_buffer out_buf = { NULL, 0, 0 };
+ 
+-	stream = ZSTD_initDStream(wksp->window_size, wksp->mem, wksp->mem_size);
++	stream = zstd_init_dstream(wksp->window_size, wksp->mem, wksp->mem_size);
+ 
+ 	if (!stream) {
+ 		ERROR("Failed to initialize zstd decompressor\n");
+@@ -114,18 +114,18 @@ static int zstd_uncompress(struct squashfs_sb_info *msblk, void *strm,
+ 		}
+ 
+ 		total_out -= out_buf.pos;
+-		zstd_err = ZSTD_decompressStream(stream, &out_buf, &in_buf);
++		zstd_err = zstd_decompress_stream(stream, &out_buf, &in_buf);
+ 		total_out += out_buf.pos; /* add the additional data produced */
+ 
+ 		if (in_buf.pos == in_buf.size && k < b)
+ 			put_bh(bh[k++]);
+-	} while (zstd_err != 0 && !ZSTD_isError(zstd_err));
++	} while (zstd_err != 0 && !zstd_is_error(zstd_err));
+ 
+ 	squashfs_finish_page(output);
+ 
+-	if (ZSTD_isError(zstd_err)) {
++	if (zstd_is_error(zstd_err)) {
+ 		ERROR("zstd decompression error: %d\n",
+-				(int)ZSTD_getErrorCode(zstd_err));
++				(int)zstd_get_error_code(zstd_err));
+ 		goto out;
+ 	}
+ 

@@ -12,6 +12,7 @@ WLAN_SRC="$V/qcom/opensource/wlan"
 AUDIO_SRC="$V/qcom/opensource/audio-kernel"
 DM_SRC="$V/qcom/opensource/data-kernel"
 OPLUS_AUDIO="$V/oplus/kernel_4.19/audio"
+ZSTD_PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches/zstd" && pwd)"
 
 cfg() { "$K/scripts/config" --file "$CFG" "$@"; }
 
@@ -27,6 +28,16 @@ cfg -e QCA_CLD_WLAN
 for sym in QCOM_LLCC_PERFMON MSM_RDBG DVB_MPQ DVB_MPQ_DEMUX WIL6210 MSM_11AD WIGIG_SENSING_SPI; do
   cfg -d "$sym" || true
 done
+
+echo "=== [monolithic] zstd 1.5.7 patches ==="
+(
+  cd "$K"
+  for patch_file in "$ZSTD_PATCH_DIR"/*.patch; do
+    echo "applying $(basename "$patch_file")"
+    git apply --check "$patch_file"
+    git apply "$patch_file"
+  done
+)
 
 echo "=== [monolithic] audio techpack ==="
 rm -rf "$K/techpack/audio"
