@@ -2,7 +2,7 @@
 
 > 目标：用 GitHub Actions 全自动编译 OnePlus 8T（KB2000，OOS 13.1 / Android 13，`4.19.157-perf+`）内核，并采用“全内建 + `CONFIG_MODULES=n`”方案，产出可刷入的 `Image.gz`、合并后的 `dtb`、`vmlinux`、`System.map`、19805 `dtbo` 等。
 >
-> 当前状态（2026-12-23）：ZyC Clang 16.0.6 + Ubuntu 24.04 构建已成功，最新一次成功构建为 Run `51349465304`（commit `84c187f`），Artifact 名称 `oneplus8t-kernel-21`。此前 Clang 11 构建已在设备上正常使用；新工具链产物尚未进行实机刷写验证。
+> 当前状态（2026-12-23）：ZyC Clang 16.0.6 + Ubuntu 24.04 + zstd 1.5.7 回移植构建已成功，最新一次成功构建为 Run `51371303039`（commit `d9e7ec8`），Artifact 名称 `oneplus8t-kernel-22`。此前 Clang 11 构建已在设备上正常使用；新工具链与 zstd 1.5.7 产物尚未进行实机刷写验证。
 
 ---
 
@@ -269,9 +269,23 @@ svc wifi enable
 
 ---
 
+## 2.10 zstd 1.5.7 回移植（commit `d9e7ec8`）
+
+- 参考 `oplus-kona/android_kernel_oneplus_sm8250` 的 4.19.325 zstd 历史，截止提交 `25bf7b60e177fdafe92e5c5c63b272c10865bddb`。
+- 在 `patches/zstd/` 中按顺序应用 3 个独立补丁：
+  1. zstd 1.5.7 库、内核包装 API 与后续构建修复；
+  2. 新增 `ZSTD_COMMON`，让压缩与解压都选择公共对象；
+  3. 迁移 crypto、Btrfs、F2FS、pstore、SquashFS 到新的内核 API，同时保留本地旧版 F2FS 逻辑。
+- 未加入当前源码树不存在的 boot `decompress_unzstd` 路径。
+- 成功构建：Run `51371303039`，总耗时 5 分 53 秒，Artifact `oneplus8t-kernel-22`。
+- 最终配置确认：`CONFIG_ZSTD_COMMON=y`、`CONFIG_ZSTD_COMPRESS=y`、`CONFIG_ZSTD_DECOMPRESS=y`、`CONFIG_CRYPTO_ZSTD=y`。
+- 当前只完成编译与链接验证，未做实机验证；优先测试 ZRAM/crypto。F2FS_ZSTD、Btrfs 等未启用的路径不能视为已完成运行验证。
+
+---
+
 ## 3. 产物与刷机注意点
 
-最新 artifact（`oneplus8t-kernel-21`）根目录/子目录包含：
+最新 artifact（`oneplus8t-kernel-22`）根目录/子目录包含：
 
 - `Image`（约 56 MiB，未压缩 arm64 Image）
 - `Image.gz`（约 23 MiB）
@@ -286,7 +300,7 @@ svc wifi enable
 
 下载：
 ```bash
-gh run download 51349465304 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-21
+gh run download 51371303039 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-22
 ```
 
 注意：
