@@ -36,6 +36,13 @@ clang --version | head -2
 ld.lld --version | head -1
 aarch64-linux-gnu-gcc --version | head -1
 
+if command -v ccache >/dev/null 2>&1; then
+  echo "=== ccache before ==="
+  ccache --version | head -1
+  ccache --show-stats
+  trap 'echo "=== ccache after ==="; ccache --show-stats' EXIT
+fi
+
 # OPLUS Android build normally passes all feature variables from the product
 # configuration into the kernel make invocation. Export them here so that
 # sub-directory Makefiles (ifeq/ifneq checks) see the same values as CFLAGS.
