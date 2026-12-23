@@ -180,6 +180,30 @@ replace_once(assoc, "\tstruct wlan_objmgr_psoc **psoc;\n", "")
 replace_once(assoc, "\tpsoc = cbk_data;\n\n", "")
 PY
 
+# Fix another dead store and make the populate_mdie declaration match its
+# definition; Clang 16 checks both unused-but-set variables and array bounds.
+python3 - "$K/drivers/vservices/session.c" \
+  "$K/drivers/staging/qcacld-3.0/core/mac/src/include/parser_api.h" <<'PY'
+import sys
+
+
+def replace_once(path, old, new):
+    with open(path) as f:
+        s = f.read()
+    count = s.count(old)
+    if count != 1:
+        raise SystemExit(f"unexpected patch match count in {path}: {count}")
+    with open(path, "w") as f:
+        f.write(s.replace(old, new, 1))
+
+
+session, parser = sys.argv[1], sys.argv[2]
+replace_once(session, "\tstruct vs_transport *transport;\n", "")
+replace_once(session, "\ttransport = session->transport;\n\n", "")
+replace_once(parser, "\t\t   uint8_t mdie[]);",
+             "\t\t   uint8_t mdie[SIR_MDIE_SIZE]);")
+PY
+
 # With CONFIG_MODULES=n, stock userspace's "modprobe qca_cld3_qca6390"
 # fails and nothing writes the built-in driver's /sys/kernel/boot_wlan
 # trigger, so wlan never initializes. Auto-load it from a delayed work with
