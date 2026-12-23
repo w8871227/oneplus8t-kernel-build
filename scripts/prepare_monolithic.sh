@@ -143,6 +143,39 @@ if old in s and new not in s:
     open(p, "w").write(s)
 PY
 
+# Clang 16 diagnoses these dead stores as -Wunused-but-set-variable.
+# Remove only the unused non-HELIUMPLUS word64 and unused psoc local;
+# the callback arguments and actual descriptor writes remain unchanged.
+python3 - "$K/drivers/staging/qcacld-3.0/core/dp/ol/inc/ol_htt_tx_api.h" \
+  "$K/drivers/staging/qcacld-3.0/core/hdd/src/wlan_hdd_assoc.c" <<'PY'
+import sys
+
+
+def replace_once(path, old, new):
+    with open(path) as f:
+        s = f.read()
+    count = s.count(old)
+    if count != 1:
+        raise SystemExit(f"unexpected patch match count in {path}: {count}")
+    with open(path, "w") as f:
+        f.write(s.replace(old, new, 1))
+
+
+htt, assoc = sys.argv[1], sys.argv[2]
+replace_once(htt, """\t\tuint32_t u32h = (uint32_t)((u64 >> 32) & 0x1f);
+\t\tuint64_t *word64;
+""", """\t\tuint32_t u32h = (uint32_t)((u64 >> 32) & 0x1f);
+""")
+replace_once(htt, """\t\tword32 = (uint32_t *) (((char *)desc) +
+\t\t\t HTT_TX_DESC_LEN + frag_num * 8);
+\t\tword64 = (uint64_t *)word32;
+""", """\t\tword32 = (uint32_t *) (((char *)desc) +
+\t\t\t HTT_TX_DESC_LEN + frag_num * 8);
+""")
+replace_once(assoc, "\tstruct wlan_objmgr_psoc **psoc;\n", "")
+replace_once(assoc, "\tpsoc = cbk_data;\n\n", "")
+PY
+
 # With CONFIG_MODULES=n, stock userspace's "modprobe qca_cld3_qca6390"
 # fails and nothing writes the built-in driver's /sys/kernel/boot_wlan
 # trigger, so wlan never initializes. Auto-load it from a delayed work with
