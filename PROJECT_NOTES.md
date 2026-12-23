@@ -2,7 +2,7 @@
 
 > 目标：用 GitHub Actions 全自动编译 OnePlus 8T（KB2000，OOS 13.1 / Android 13，`4.19.157-perf+`）内核，并采用“全内建 + `CONFIG_MODULES=n`”方案，产出可刷入的 `Image.gz`、合并后的 `dtb`、`vmlinux`、`System.map`、19805 `dtbo` 等。
 >
-> 当前状态（2026-12-23）：内核构建成功，设备可正常使用；WLAN 手动 sysfs 触发与自动加载补丁均已验证/构建完成。最新一次成功构建为 Run `51325423573`（commit `78fca0b`），Artifact 名称 `oneplus8t-kernel-12`。
+> 当前状态（2026-12-23）：内核构建成功，设备可正常使用；WLAN 手动 sysfs 触发与自动加载补丁均已验证/构建完成。最新一次成功构建为 Run `51335381296`（commit `32706f8`），Artifact 名称 `oneplus8t-kernel-14`；Ubuntu 26.04 与新版 Actions 的热缓存构建已验证通过。
 
 ---
 
@@ -76,6 +76,7 @@ $ROOT/
   - `scripts/config -d DEBUG_INFO` 省磁盘/内存；`-e BUILD_ARM64_DT_OVERLAY` 走 dtbo 构建路径。
 - runner 安装依赖：`bc flex cpio libelf-dev libssl-dev libncurses-dev device-tree-compiler gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi lz4 xz-utils zstd python-is-python3 ccache`。
 - CI 运行环境已升级到 Ubuntu 26.04，使用 `actions/checkout@v7`、`actions/cache@v6` 和 `actions/upload-artifact@v7`；ccache key 包含 `run_attempt`，支持同一运行重试。
+- Ubuntu 26.04 首次构建（Run `51330790988`）因缓存需要重建，总耗时 13 分 21 秒；随后热缓存构建（Run `51335381296`）总耗时 2 分 38 秒，Build kernel 约 59 秒。该轮 4228 次可缓存调用中 4224 次命中、4 次未命中，命中率约 99.9%。`build.sh` 会在构建前后输出 ccache 统计。
 - ccache：`~/.ccache`，`CCACHE_COMPILERCHECK=content`，`CCACHE_MAXSIZE=2G`；`Restore ccache` 与 `Save ccache (if: always())` 保证失败也能保存。
 
 ### 1.3 已移除/注意的 workflow 细节
@@ -268,7 +269,7 @@ svc wifi enable
 
 ## 3. 产物与刷机注意点
 
-最新 artifact（`oneplus8t-kernel-12`）根目录/子目录包含：
+最新 artifact（`oneplus8t-kernel-14`）根目录/子目录包含：
 
 - `Image`（约 58.5 MB，未压缩 arm64 Image）
 - `Image.gz`（约 23.1 MB）
@@ -283,7 +284,7 @@ svc wifi enable
 
 下载：
 ```bash
-gh run download 51325423573 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-12
+gh run download 51335381296 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-14
 ```
 
 注意：
