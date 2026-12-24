@@ -1,22 +1,12 @@
-name: Build OnePlus 8T kernel
+name: Build OnePlus 8T kernel (single tree)
 
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: "Build mode: baseline or monolithic"
-        required: true
-        default: "monolithic"
-        type: choice
-        options:
-          - baseline
-          - monolithic
   push:
-    branches: [main]
+    branches: [single]
     paths:
       - ".github/workflows/**"
       - "scripts/**"
-      - "patches/**"
 
 jobs:
   build:
@@ -44,49 +34,48 @@ jobs:
           "$RUNNER_TEMP/clang/bin/clang" --version
           "$RUNNER_TEMP/clang/bin/ld.lld" --version
           echo "CLANG_BIN=$RUNNER_TEMP/clang/bin" >> "$GITHUB_ENV"
-      - name: Checkout integrated kernel source
+      - name: Checkout single-tree kernel source
         run: |
           set -euo pipefail
           ROOT="$GITHUB_WORKSPACE/tree"
           git clone --depth 1 --branch main \
-            https://github.com/w8871227/oneplus8t-kernel.git "$ROOT"
+            https://github.com/w8871227/oneplus8t-kernel-single.git "$ROOT"
           echo "source_commit=$(git -C "$ROOT" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          echo "dangling_symlinks=$(find "$ROOT/kernel/msm-4.19" -xtype l 2>/dev/null | wc -l)"
+          echo "dangling_symlinks=$(find "$ROOT" -xtype l 2>/dev/null | wc -l)"
           df -h
       - name: Restore ccache
         uses: actions/cache/restore@v6
         with:
           path: ~/.ccache
-          key: ccache-zy16-${{ github.ref_name }}-${{ github.run_number }}-${{ github.run_attempt }}
+          key: ccache-zy16-single-${{ github.run_number }}-${{ github.run_attempt }}
           restore-keys: |
-            ccache-zy16-${{ github.ref_name }}-
+            ccache-zy16-single-
       - name: Build kernel
         env:
-          SOURCE_PREINTEGRATED: 1
           CCACHE_DIR: /home/runner/.ccache
           CCACHE_COMPILERCHECK: content
           CCACHE_MAXSIZE: 2G
         run: |
-          bash action-repo/scripts/build.sh "$GITHUB_WORKSPACE/tree" "${{ inputs.mode || 'monolithic' }}"
+          bash action-repo/scripts/build.sh "$GITHUB_WORKSPACE/tree"
       - name: Save ccache
         if: always()
         uses: actions/cache/save@v6
         with:
           path: ~/.ccache
-          key: ccache-zy16-${{ github.ref_name }}-${{ github.run_number }}-${{ github.run_attempt }}
+          key: ccache-zy16-single-${{ github.run_number }}-${{ github.run_attempt }}
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: oneplus8t-kernel-${{ github.run_number }}
+          name: oneplus8t-kernel-single-${{ github.run_number }}
           path: |
-            tree/kernel/msm-4.19/out/arch/arm64/boot/Image
-            tree/kernel/msm-4.19/out/arch/arm64/boot/Image.gz
-            tree/kernel/msm-4.19/out/vmlinux
-            tree/kernel/msm-4.19/out/System.map
-            tree/kernel/msm-4.19/out/config.txt
-            tree/kernel/msm-4.19/out/dtb
-            tree/kernel/msm-4.19/out/arch/arm64/boot/dts/vendor/19805/**
+            tree/out/arch/arm64/boot/Image
+            tree/out/arch/arm64/boot/Image.gz
+            tree/out/vmlinux
+            tree/out/System.map
+            tree/out/config.txt
+            tree/out/dtb
+            tree/out/arch/arm64/boot/dts/vendor/19805/**
           if-no-files-found: warn
           retention-days: 14
       - name: Upload build log tail
@@ -95,6 +84,6 @@ jobs:
         with:
           name: failed-logs-${{ github.run_number }}
           path: |
-            tree/kernel/msm-4.19/out/config.txt
+            tree/out/config.txt
           if-no-files-found: ignore
           retention-days: 7

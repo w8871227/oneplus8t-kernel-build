@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
+# Build the flat single-tree OnePlus 8T kernel.
+#
+# Usage: build.sh <tree-root>
+#
+# The single tree already contains everything the old build.sh used to patch
+# in at build time: OPLUS_FEATURE_* export (OplusKernelEnvConfig.mk), the
+# kona-perf-8t_defconfig (MODULES off, QCA_CLD_WLAN on, DT_OVERLAY on,
+# DEBUG_SECTION_MISMATCH on), dts 19805-only Makefile, clang warning
+# downgrades and the zstd/warnings patches. So this script only sets up the
+# toolchain, configures, builds and stitches the dtb.
 set -euo pipefail
 
-ROOT="${1:?usage: build.sh <tree-root> [baseline|monolithic]}"
-MODE="${2:-baseline}"
-K="$ROOT/kernel/msm-4.19"
-PREINTEGRATED="${SOURCE_PREINTEGRATED:-0}"
+ROOT="${1:?usage: build.sh <single-tree-root>}"
+K="$ROOT"
 
 export PATH="${CLANG_BIN:-}:$PATH"
 export ARCH=arm64
@@ -19,14 +27,11 @@ else
   CC_BIN="clang"
 fi
 
-KCFLAGS_VALUE="-Wno-error=strict-prototypes -Wno-error=implicit-int -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types -Wno-error=date-time -Wno-error=unknown-warning-option"
-
 MAKE_ARGS=(
   O=out
   ARCH=arm64
   LLVM=1
   CC="$CC_BIN"
-  KCFLAGS="$KCFLAGS_VALUE"
   OBJDUMP=aarch64-linux-gnu-objdump
   CROSS_COMPILE="$CROSS_COMPILE"
   CLANG_TRIPLE="$CLANG_TRIPLE"
@@ -44,23 +49,6 @@ if command -v ccache >/dev/null 2>&1; then
   trap 'echo "=== ccache after ==="; ccache --show-stats' EXIT
 fi
 
-# OPLUS Android build normally passes all feature variables from the product
-# configuration into the kernel make invocation. Export them here so that
-# sub-directory Makefiles (ifeq/ifneq checks) see the same values as CFLAGS.
-if [ -f "$K/oplus_native_features.mk" ]; then
-  while IFS= read -r line; do
-    case "$line" in
-      ''|\#*) continue ;;
-      *=*)
-        name="${line%%=*}"
-        value="${line#*=}"
-        export "$name=$value"
-        ;;
-    esac
-  done < "$K/oplus_native_features.mk"
-fi
-echo "OPLUS_FEATURE_UFSPLUS=${OPLUS_FEATURE_UFSPLUS:-<unset>} OPLUS_FEATURE_MEMLEAK_DETECT=${OPLUS_FEATURE_MEMLEAK_DETECT:-<unset>} OPLUS_FEATURE_PROCESS_RECLAIM=${OPLUS_FEATURE_PROCESS_RECLAIM:-<unset>}"
-
 echo "=== symlink sanity ==="
 DANGLING=$(find "$K" -xtype l 2>/dev/null | wc -l)
 echo "dangling symlinks: $DANGLING"
@@ -70,60 +58,8 @@ fi
 
 cd "$K"
 
-if [ "$PREINTEGRATED" != "1" ]; then
-  echo "=== configuration cleanup patches ==="
-  WARNING_PATCH_DIR="$(cd "$ROOT/../action-repo/patches/warnings" && pwd)"
-  (
-    cd "$ROOT"
-    patch_file="$WARNING_PATCH_DIR/0001-normalize-kconfig-and-defconfig.patch"
-    git apply --check "$patch_file"
-    git apply "$patch_file"
-  )
-fi
-
-echo "=== configure ($MODE) ==="
-make "${MAKE_ARGS[@]}" vendor/kona-perf_defconfig
-
-# Save disk/RAM: no debug info in CI build
-./scripts/config --file out/.config -d DEBUG_INFO
-./scripts/config --file out/.config -d DEBUG_INFO_REDUCED || true
-# Build split DTBO overlays like Android does
-./scripts/config --file out/.config -e BUILD_ARM64_DT_OVERLAY
-# Print the actual symbols involved in section mismatches for cleanup.
-./scripts/config --file out/.config -e DEBUG_SECTION_MISMATCH
-
-if [ "$MODE" = "monolithic" ] && [ "$PREINTEGRATED" = "1" ]; then
-  ./scripts/config --file out/.config -d MODULES
-  ./scripts/config --file out/.config -d MODVERSIONS
-  ./scripts/config --file out/.config -d MODULE_SIG
-  ./scripts/config --file out/.config -d MODULE_SIG_FORCE
-  ./scripts/config --file out/.config -e QCA_CLD_WLAN
-  for sym in QCOM_LLCC_PERFMON MSM_RDBG DVB_MPQ DVB_MPQ_DEMUX WIL6210 MSM_11AD WIGIG_SENSING_SPI; do
-    ./scripts/config --file out/.config -d "$sym" || true
-  done
-fi
-
-# Build only the OnePlus 8T (19805) device tree; the generic qcom reference
-# dts directory is incomplete in the public OPLUS devicetree repo.
-DTS_ROOT="$ROOT/vendor/qcom/proprietary/devicetree-4.19"
-if [ -f "$DTS_ROOT/Makefile" ]; then
-  sed -i 's/^[[:space:]]*subdir-y[[:space:]]*+=[[:space:]]*qcom[[:space:]]*$/# disabled for OnePlus 8T CI build: &/' "$DTS_ROOT/Makefile"
-  for p in 19821 19855 19811 20809 20828 20801 20813; do
-    sed -i "/^[[:space:]]*subdir-y[[:space:]]*+=[[:space:]]*${p}[[:space:]]*$/d" "$DTS_ROOT/Makefile"
-  done
-fi
-
-if [ "$MODE" = "monolithic" ] && [ "$PREINTEGRATED" != "1" ]; then
-  if [ -x "$ROOT/../action-repo/scripts/prepare_monolithic.sh" ]; then
-    bash "$ROOT/../action-repo/scripts/prepare_monolithic.sh" "$ROOT"
-  elif [ -x "$(dirname "$0")/prepare_monolithic.sh" ]; then
-    bash "$(dirname "$0")/prepare_monolithic.sh" "$ROOT"
-  else
-    echo "ERROR: monolithic mode requested but prepare_monolithic.sh not found" >&2
-    exit 1
-  fi
-fi
-
+echo "=== configure ==="
+make "${MAKE_ARGS[@]}" vendor/kona-perf-8t_defconfig
 make "${MAKE_ARGS[@]}" olddefconfig
 cp out/.config out/config.txt
 

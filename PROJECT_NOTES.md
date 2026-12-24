@@ -6,6 +6,18 @@
 
 ---
 
+## 分支说明：`single`（扁平单树构建）
+
+本分支用于编译扁平化的单树仓库 `w8871227/oneplus8t-kernel-single`（由 `oneplus8t-kernel` 的 `kernel/msm-4.19` + `vendor/` 拼装实体化而来，ppajda 风格）。
+
+与 `main` 分支的差异：
+
+- `scripts/build.sh`：内核根即 `$ROOT`，直接 `vendor/kona-perf-8t_defconfig` 配置后构建，不再做 OPLUS 变量导出、`scripts/config` 开关、dts 裁剪、告警 `KCFLAGS`（这些均已合入单树源码）
+- `.github/workflows/build.yml`：克隆 `oneplus8t-kernel-single`，产物路径由 `tree/kernel/msm-4.19/out/...` 改为 `tree/out/...`，`workflow_dispatch` 不再有 mode 选项，ccache key 改为 `ccache-zy16-single-*`
+- `scripts/prepare_monolithic.sh`、`patches/` 在本分支不再被调用，仅作存档
+
+---
+
 ## 0. 给后续 AI 的快速入口
 
 - 构建仓库：`/workspace/oneplus8t-kernel-build`，GitHub：`https://github.com/w8871227/oneplus8t-kernel-build`，分支 `main`
