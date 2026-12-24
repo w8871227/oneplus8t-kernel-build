@@ -1,0 +1,31 @@
+diff --git a/kernel/msm-4.19/drivers/staging/qcacld-3.0/Kbuild b/kernel/msm-4.19/drivers/staging/qcacld-3.0/Kbuild
+index fa46b16..ba24d79 100755
+--- a/kernel/msm-4.19/drivers/staging/qcacld-3.0/Kbuild
++++ b/kernel/msm-4.19/drivers/staging/qcacld-3.0/Kbuild
+@@ -3395,16 +3395,20 @@ ifeq ($(CONFIG_BUILD_TAG), y)
+ CLD_CHECKOUT = $(shell cd "$(WLAN_ROOT)" && \
+ 	git reflog | grep -vm1 "}: cherry-pick: " | grep -oE ^[0-f]+)
+ CLD_IDS = $(shell cd "$(WLAN_ROOT)" && \
+-	git log -50 $(CLD_CHECKOUT)~..HEAD | \
+-		sed -nE 's/^\s*Change-Id: (I[0-f]{10})[0-f]{30}\s*$$/\1/p' | \
+-		paste -sd "," -)
++	if git cat-file -e "$(CLD_CHECKOUT)~^{commit}" 2>/dev/null; then \
++		git log -50 $(CLD_CHECKOUT)~..HEAD | \
++			sed -nE 's/^\s*Change-Id: (I[0-f]{10})[0-f]{30}\s*$$/\1/p' | \
++			paste -sd "," -; \
++	fi)
+ 
+ CMN_CHECKOUT = $(shell cd "$(WLAN_COMMON_INC)" && \
+ 	git reflog | grep -vm1 "}: cherry-pick: " | grep -oE ^[0-f]+)
+ CMN_IDS = $(shell cd "$(WLAN_COMMON_INC)" && \
+-	git log -50 $(CMN_CHECKOUT)~..HEAD | \
+-		sed -nE 's/^\s*Change-Id: (I[0-f]{10})[0-f]{30}\s*$$/\1/p' | \
+-		paste -sd "," -)
++	if git cat-file -e "$(CMN_CHECKOUT)~^{commit}" 2>/dev/null; then \
++		git log -50 $(CMN_CHECKOUT)~..HEAD | \
++			sed -nE 's/^\s*Change-Id: (I[0-f]{10})[0-f]{30}\s*$$/\1/p' | \
++			paste -sd "," -; \
++	fi)
+ 
+ TIMESTAMP = $(shell date -u +'%Y-%m-%dT%H:%M:%SZ')
+ BUILD_TAG = "$(TIMESTAMP); cld:$(CLD_IDS); cmn:$(CMN_IDS);"

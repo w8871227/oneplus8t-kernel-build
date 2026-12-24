@@ -1,0 +1,26 @@
+diff --git a/kernel/msm-4.19/techpack/display/oplus/oplus_display_panel.c b/kernel/msm-4.19/techpack/display/oplus/oplus_display_panel.c
+index 45d62e6..47e401d 100755
+--- a/kernel/msm-4.19/techpack/display/oplus/oplus_display_panel.c
++++ b/kernel/msm-4.19/techpack/display/oplus/oplus_display_panel.c
+@@ -474,7 +474,7 @@ err_class_create:
+ 	return rc;
+ }
+ 
+-void __exit oplus_display_panel_exit()
++void __exit oplus_display_panel_exit(void)
+ {
+ 	pr_info("%s\n", __func__);
+ 
+diff --git a/vendor/oplus/kernel/system/uboot_log/uboot_log.c b/vendor/oplus/kernel/system/uboot_log/uboot_log.c
+index b6e45c3..483a3f8 100755
+--- a/vendor/oplus/kernel/system/uboot_log/uboot_log.c
++++ b/vendor/oplus/kernel/system/uboot_log/uboot_log.c
+@@ -167,7 +167,7 @@ const struct file_operations kboot_fops = {
+ /*
+  * Dont printk any log int this thread
+  */
+-int ubootback_thread_fn()
++int ubootback_thread_fn(void)
+ {
+ 	size_t line_len = 0;
+ 	u32 idx =0;

@@ -1,0 +1,308 @@
+diff --git a/kernel/msm-4.19/arch/arm64/configs/vendor/kona-perf_defconfig b/kernel/msm-4.19/arch/arm64/configs/vendor/kona-perf_defconfig
+index 3492d11..6afaa41 100755
+--- a/kernel/msm-4.19/arch/arm64/configs/vendor/kona-perf_defconfig
++++ b/kernel/msm-4.19/arch/arm64/configs/vendor/kona-perf_defconfig
+@@ -42,7 +42,6 @@ CONFIG_KALLSYMS_ALL=y
+ CONFIG_BPF_SYSCALL=y
+ CONFIG_BPF_JIT_ALWAYS_ON=y
+ CONFIG_EMBEDDED=y
+-# CONFIG_SLUB_DEBUG is not set
+ # CONFIG_COMPAT_BRK is not set
+ CONFIG_SLAB_FREELIST_RANDOM=y
+ CONFIG_SLAB_FREELIST_HARDENED=y
+@@ -491,10 +490,6 @@ CONFIG_PLAYSTATION_FF=y
+ #endif
+ 
+ #ifdef OPLUS_FEATURE_CHG_BASIC
+-CONFIG_INPUT_JOYSTICK=y
+-CONFIG_JOYSTICK_XPAD=y
+-CONFIG_JOYSTICK_XPAD_FF=y
+-CONFIG_JOYSTICK_XPAD_LEDS=y
+ #endif /* OPLUS_FEATURE_CHG_BASIC */
+ 
+ CONFIG_THERMAL=y
+@@ -568,10 +563,7 @@ CONFIG_HID_MICROSOFT=y
+ CONFIG_HID_MULTITOUCH=y
+ CONFIG_HID_NINTENDO=y
+ CONFIG_HID_PLANTRONICS=y
+-CONFIG_HID_PLAYSTATION=y
+-CONFIG_PLAYSTATION_FF=y
+ CONFIG_HID_SONY=y
+-CONFIG_SONY_FF=y
+ CONFIG_HID_QVR=y
+ CONFIG_USB_HIDDEV=y
+ CONFIG_USB_ANNOUNCE_NEW_DEVICES=y
+@@ -1089,17 +1081,6 @@ CONFIG_OPLUS_FEATURE_DATA_EVAL=y
+ 
+ #ifdef OPLUS_FEATURE_DATA_LIMIT
+ CONFIG_IFB=y
+-CONFIG_NET_SCH_MULTIQ=y
+-CONFIG_NET_SCH_NETEM=y
+-CONFIG_CLS_U32_MARK=y
+-CONFIG_NET_CLS_FLOW=y
+-CONFIG_NET_EMATCH_CMP=y
+-CONFIG_NET_EMATCH_NBYTE=y
+-CONFIG_NET_EMATCH_META=y
+-CONFIG_NET_EMATCH_TEXT=y
+-CONFIG_NET_ACT_GACT=y
+-CONFIG_NET_ACT_MIRRED=y
+-CONFIG_NET_ACT_SKBEDIT=y
+ #endif /* OPLUS_FEATURE_DATA_LIMIT */
+ 
+ #CONFIG_NANDSWAP=y
+diff --git a/kernel/msm-4.19/drivers/power/Kconfig b/kernel/msm-4.19/drivers/power/Kconfig
+index 504e58a..3acbd90 100755
+--- a/kernel/msm-4.19/drivers/power/Kconfig
++++ b/kernel/msm-4.19/drivers/power/Kconfig
+@@ -21,7 +21,7 @@ config OPLUS_CHARGER_OPTIGA
+           Say Y to include support
+ 
+ config OPLUS_SHORT_C_BATT_CHECK
+-	tristate "OPLUS_SHORT_C_BATT CHECK SUPPORT"
++	bool "OPLUS_SHORT_C_BATT CHECK SUPPORT"
+ 	default n
+ 	depends on MFD_SPMI_PMIC
+ 	help
+@@ -38,7 +38,7 @@ config OPLUS_SMART_CHARGER_SUPPORT
+ 	  Say Y to include support
+ 
+ config OPLUS_SHORT_HW_CHECK
+-	tristate "OPLUS_SHORT_HW CHECK SUPPORT"
++	bool "OPLUS_SHORT_HW CHECK SUPPORT"
+ 	default n
+ 	depends on MFD_SPMI_PMIC
+ 	help
+@@ -51,7 +51,7 @@ config OPLUS_CHIP_SOC_NODE
+ 
+ 
+ config OPLUS_SHORT_IC_CHECK
+-	tristate "OPLUS_SHORT_IC CHECK SUPPORT"
++	bool "OPLUS_SHORT_IC CHECK SUPPORT"
+ 	default n
+ 	depends on MFD_SPMI_PMIC
+ 	help
+@@ -63,21 +63,21 @@ config OPLUS_SHORT_USERSPACE
+ 	 Say Y to include support
+ 
+ config OPLUS_RTC_DET_SUPPORT
+-	tristate "OPLUS RTC DET SUPPORT"
++	bool "OPLUS RTC DET SUPPORT"
+ 	default n
+ 	depends on MFD_SPMI_PMIC
+ 	help
+ 	  Say Y to include support
+ 
+ config OPLUS_CHECK_CHARGERID_VOLT
+-	tristate "OPLUS CHECK CHARGERID VOLT"
++	bool "OPLUS CHECK CHARGERID VOLT"
+ 	default n
+ 	depends on MFD_SPMI_PMIC
+ 	help
+ 	  Say Y to include support
+ 
+ config OPLUS_SHIP_MODE_SUPPORT
+-	tristate "OPLUS_SHIP_MODE_SUPPORT"
++	bool "OPLUS_SHIP_MODE_SUPPORT"
+ 	default n
+ 	depends on MFD_SPMI_PMIC
+ 	help
+diff --git a/kernel/msm-4.19/mm/damon/Kconfig b/kernel/msm-4.19/mm/damon/Kconfig
+index 82f8126..b70a4b7 100755
+--- a/kernel/msm-4.19/mm/damon/Kconfig
++++ b/kernel/msm-4.19/mm/damon/Kconfig
+@@ -1,20 +1,20 @@
+-# SPDX-License-Identifier: GPL-2.0-only
+-
+-menu "Data Access Monitoring"
+-
+-config DAMON
+-	bool "DAMON: Data Access Monitoring Framework"
+-	default y
+-
+-config DAMON_PADDR
+-	bool "Data access monitoring operations for the physical address space"
+-	depends on DAMON && MMU
+-	select PAGE_IDLE_FLAG
+-	default y
+-
+-config DAMON_RECLAIM
+-	bool "Build DAMON-based reclaim (DAMON_RECLAIM)"
+-	depends on DAMON_PADDR
+-	default y
+-
+-endmenu
++# SPDX-License-Identifier: GPL-2.0-only
++
++menu "Data Access Monitoring"
++
++config DAMON
++	bool "DAMON: Data Access Monitoring Framework"
++	default y
++
++config DAMON_PADDR
++	bool "Data access monitoring operations for the physical address space"
++	depends on DAMON && MMU
++	select PAGE_IDLE_FLAG
++	default y
++
++config DAMON_RECLAIM
++	bool "Build DAMON-based reclaim (DAMON_RECLAIM)"
++	depends on DAMON_PADDR
++	default y
++
++endmenu
+diff --git a/vendor/oplus/kernel/oplus_performance/cpu_jankinfo/Kconfig b/vendor/oplus/kernel/oplus_performance/cpu_jankinfo/Kconfig
+index 73bd6c6..e513de7 100755
+--- a/vendor/oplus/kernel/oplus_performance/cpu_jankinfo/Kconfig
++++ b/vendor/oplus/kernel/oplus_performance/cpu_jankinfo/Kconfig
+@@ -1,5 +1,5 @@
+-config OPLUS_FEATURE_CPU_JANKINFO
+-	tristate "config cpu_jankinfo"
+-	default n
+-	help
++config OPLUS_FEATURE_CPU_JANKINFO
++	tristate "config cpu_jankinfo"
++	default n
++	help
+ 	  define this config to enable cpu jankinfo.
+\ No newline at end of file
+diff --git a/vendor/oplus/kernel/system/cmdline_parser/Kconfig b/vendor/oplus/kernel/system/cmdline_parser/Kconfig
+index 05f56cc..67fd039 100755
+--- a/vendor/oplus/kernel/system/cmdline_parser/Kconfig
++++ b/vendor/oplus/kernel/system/cmdline_parser/Kconfig
+@@ -1,46 +1,46 @@
+-# SPDX-License-Identifier: GPL-2.0-only
+-# Copyright (C) 2018-2020 Oplus. All rights reserved.
+-config OPLUS_FEATURE_CMDLINE
+-  tristate "Oplus command line"
+-  default n
+-  help
+-        define this config to get command line.
+-
+-config OPLUS_FEATURE_ANDROIDBOOT
+-  tristate "Oplus android boot"
+-  default n
+-  help
+-    define this config to get android boot cmdline.
+-
+-config OPLUS_FEATURE_FTMMODE
+-  tristate "Oplus ftm mode"
+-  default n
+-  help
+-      define this config to get ftm mode cmdline.
+-
+-config OPLUS_FEATURE_CHARGERPRESENT
+-  tristate "Oplus charger present"
+-  default n
+-  help
+-      define this config to get charger present cmdline.
+-
+-config OPLUS_FEATURE_BUILDVARIANT
+-  tristate "Oplus buildvariant"
+-  default n
+-  help 
+-      define this config to get buildvariant cmdline.
+-
+-config OPLUS_FEATURE_SIMCARDNUM
+-  tristate "Oplus simcardnum"
+-  default n
+-  help
+-      define this config to get simcardnum cmdline.
+-
+-config OPLUS_FEATURE_CDT
+-  tristate "Oplus cdt"
+-  default n
+-  help
+-      define this config to get cdt_integrity cmdline.
++# SPDX-License-Identifier: GPL-2.0-only
++# Copyright (C) 2018-2020 Oplus. All rights reserved.
++config OPLUS_FEATURE_CMDLINE
++  tristate "Oplus command line"
++  default n
++  help
++        define this config to get command line.
++
++config OPLUS_FEATURE_ANDROIDBOOT
++  tristate "Oplus android boot"
++  default n
++  help
++    define this config to get android boot cmdline.
++
++config OPLUS_FEATURE_FTMMODE
++  tristate "Oplus ftm mode"
++  default n
++  help
++      define this config to get ftm mode cmdline.
++
++config OPLUS_FEATURE_CHARGERPRESENT
++  tristate "Oplus charger present"
++  default n
++  help
++      define this config to get charger present cmdline.
++
++config OPLUS_FEATURE_BUILDVARIANT
++  tristate "Oplus buildvariant"
++  default n
++  help 
++      define this config to get buildvariant cmdline.
++
++config OPLUS_FEATURE_SIMCARDNUM
++  tristate "Oplus simcardnum"
++  default n
++  help
++      define this config to get simcardnum cmdline.
++
++config OPLUS_FEATURE_CDT
++  tristate "Oplus cdt"
++  default n
++  help
++      define this config to get cdt_integrity cmdline.
+ 
+ config OPLUS_FEATURE_SHUTDOWN_SPEED
+ 	tristate "Oplus shutdown speed"
+diff --git a/vendor/oplus/kernel/system/oplus_saupwk/Kconfig b/vendor/oplus/kernel/system/oplus_saupwk/Kconfig
+index 39112aa..f7301e4 100755
+--- a/vendor/oplus/kernel/system/oplus_saupwk/Kconfig
++++ b/vendor/oplus/kernel/system/oplus_saupwk/Kconfig
+@@ -1,8 +1,8 @@
+-# SPDX-License-Identifier: GPL-2.0-only
+-# Copyright (C) 2018-2020 Oplus. All rights reserved.
+-#change 'y' to 'n', if you want fo close saupwk feature
+-config OPLUS_FEATURE_SAUPWK
+-    tristate "oplus saupwk project"
+-    default n
+-    help
+-      define this config to init oplus saupwk.
++# SPDX-License-Identifier: GPL-2.0-only
++# Copyright (C) 2018-2020 Oplus. All rights reserved.
++#change 'y' to 'n', if you want fo close saupwk feature
++config OPLUS_FEATURE_SAUPWK
++    tristate "oplus saupwk project"
++    default n
++    help
++      define this config to init oplus saupwk.
+diff --git a/vendor/oplus/kernel/vibrator/aw8697_haptic/Kconfig b/vendor/oplus/kernel/vibrator/aw8697_haptic/Kconfig
+index 1d3fe2d..075dc4f 100755
+--- a/vendor/oplus/kernel/vibrator/aw8697_haptic/Kconfig
++++ b/vendor/oplus/kernel/vibrator/aw8697_haptic/Kconfig
+@@ -1,10 +1,10 @@
+-config AW8697_HAPTIC
+-    tristate "Haptic driver for awinic aw8697 series"
+-    depends on I2C
+-    help
+-      This option enables support for aw8697 series Haptic Driver.
+-
+-config HAPTIC_FEEDBACK
+-    tristate "Haptic driver feedback for awinic aw8697 series"
+-    help
++config AW8697_HAPTIC
++    tristate "Haptic driver for awinic aw8697 series"
++    depends on I2C
++    help
++      This option enables support for aw8697 series Haptic Driver.
++
++config HAPTIC_FEEDBACK
++    tristate "Haptic driver feedback for awinic aw8697 series"
++    help
+       This option enables support for aw8697 series Haptic Driver Feedback.
+\ No newline at end of file

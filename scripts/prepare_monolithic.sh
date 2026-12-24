@@ -13,6 +13,7 @@ AUDIO_SRC="$V/qcom/opensource/audio-kernel"
 DM_SRC="$V/qcom/opensource/data-kernel"
 OPLUS_AUDIO="$V/oplus/kernel_4.19/audio"
 ZSTD_PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches/zstd" && pwd)"
+WARNING_PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../patches/warnings" && pwd)"
 
 cfg() { "$K/scripts/config" --file "$CFG" "$@"; }
 
@@ -324,5 +325,15 @@ EOF
 if ! grep -q 'rmnet/' "$K/drivers/net/Makefile"; then
   echo 'obj-y += rmnet/' >> "$K/drivers/net/Makefile"
 fi
+
+echo "=== [monolithic] warning cleanup patches ==="
+(
+  cd "$ROOT"
+  for patch_file in "$WARNING_PATCH_DIR"/000[23]*.patch; do
+    echo "applying $(basename "$patch_file")"
+    git apply --check "$patch_file"
+    git apply "$patch_file"
+  done
+)
 
 echo "=== [monolithic] done ==="
