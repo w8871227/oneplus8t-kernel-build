@@ -44,22 +44,13 @@ jobs:
           "$RUNNER_TEMP/clang/bin/clang" --version
           "$RUNNER_TEMP/clang/bin/ld.lld" --version
           echo "CLANG_BIN=$RUNNER_TEMP/clang/bin" >> "$GITHUB_ENV"
-      - name: Checkout OnePlusOSS sources and layout
+      - name: Checkout integrated kernel source
         run: |
           set -euo pipefail
           ROOT="$GITHUB_WORKSPACE/tree"
-          mkdir -p "$ROOT/kernel" "$ROOT/vendor" "$GITHUB_WORKSPACE/src"
-          git clone --depth 1 --branch oneplus/sm8250_t_13.1_op9r \
-            https://github.com/OnePlusOSS/android_kernel_oneplus_sm8250.git \
-            "$ROOT/kernel/msm-4.19"
-          git clone --depth 1 --branch oneplus/sm8250_t_13.1_op9r \
-            https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8250.git \
-            "$GITHUB_WORKSPACE/src/devicetree"
-          echo "kernel_commit=$(git -C "$ROOT/kernel/msm-4.19" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          echo "devicetree_commit=$(git -C "$GITHUB_WORKSPACE/src/devicetree" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          cp -a "$GITHUB_WORKSPACE/src/devicetree/vendor/." "$ROOT/vendor/"
-          cp -a "$GITHUB_WORKSPACE/src/devicetree/kernel/msm-4.19/techpack/." \
-            "$ROOT/kernel/msm-4.19/techpack/"
+          git clone --depth 1 --branch main \
+            https://github.com/w8871227/oneplus8t-kernel.git "$ROOT"
+          echo "source_commit=$(git -C "$ROOT" rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
           echo "dangling_symlinks=$(find "$ROOT/kernel/msm-4.19" -xtype l 2>/dev/null | wc -l)"
           df -h
       - name: Restore ccache
@@ -71,6 +62,7 @@ jobs:
             ccache-zy16-${{ github.ref_name }}-
       - name: Build kernel
         env:
+          SOURCE_PREINTEGRATED: 1
           CCACHE_DIR: /home/runner/.ccache
           CCACHE_COMPILERCHECK: content
           CCACHE_MAXSIZE: 2G

@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="${1:?usage: build.sh <tree-root> [baseline|monolithic]}"
 MODE="${2:-baseline}"
 K="$ROOT/kernel/msm-4.19"
+PREINTEGRATED="${SOURCE_PREINTEGRATED:-0}"
 
 export PATH="${CLANG_BIN:-}:$PATH"
 export ARCH=arm64
@@ -69,14 +70,16 @@ fi
 
 cd "$K"
 
-echo "=== configuration cleanup patches ==="
-WARNING_PATCH_DIR="$(cd "$ROOT/../action-repo/patches/warnings" && pwd)"
-(
-  cd "$ROOT"
-  patch_file="$WARNING_PATCH_DIR/0001-normalize-kconfig-and-defconfig.patch"
-  git apply --check "$patch_file"
-  git apply "$patch_file"
-)
+if [ "$PREINTEGRATED" != "1" ]; then
+  echo "=== configuration cleanup patches ==="
+  WARNING_PATCH_DIR="$(cd "$ROOT/../action-repo/patches/warnings" && pwd)"
+  (
+    cd "$ROOT"
+    patch_file="$WARNING_PATCH_DIR/0001-normalize-kconfig-and-defconfig.patch"
+    git apply --check "$patch_file"
+    git apply "$patch_file"
+  )
+fi
 
 echo "=== configure ($MODE) ==="
 make "${MAKE_ARGS[@]}" vendor/kona-perf_defconfig
@@ -89,6 +92,17 @@ make "${MAKE_ARGS[@]}" vendor/kona-perf_defconfig
 # Print the actual symbols involved in section mismatches for cleanup.
 ./scripts/config --file out/.config -e DEBUG_SECTION_MISMATCH
 
+if [ "$MODE" = "monolithic" ] && [ "$PREINTEGRATED" = "1" ]; then
+  ./scripts/config --file out/.config -d MODULES
+  ./scripts/config --file out/.config -d MODVERSIONS
+  ./scripts/config --file out/.config -d MODULE_SIG
+  ./scripts/config --file out/.config -d MODULE_SIG_FORCE
+  ./scripts/config --file out/.config -e QCA_CLD_WLAN
+  for sym in QCOM_LLCC_PERFMON MSM_RDBG DVB_MPQ DVB_MPQ_DEMUX WIL6210 MSM_11AD WIGIG_SENSING_SPI; do
+    ./scripts/config --file out/.config -d "$sym" || true
+  done
+fi
+
 # Build only the OnePlus 8T (19805) device tree; the generic qcom reference
 # dts directory is incomplete in the public OPLUS devicetree repo.
 DTS_ROOT="$ROOT/vendor/qcom/proprietary/devicetree-4.19"
@@ -99,7 +113,7 @@ if [ -f "$DTS_ROOT/Makefile" ]; then
   done
 fi
 
-if [ "$MODE" = "monolithic" ]; then
+if [ "$MODE" = "monolithic" ] && [ "$PREINTEGRATED" != "1" ]; then
   if [ -x "$ROOT/../action-repo/scripts/prepare_monolithic.sh" ]; then
     bash "$ROOT/../action-repo/scripts/prepare_monolithic.sh" "$ROOT"
   elif [ -x "$(dirname "$0")/prepare_monolithic.sh" ]; then
