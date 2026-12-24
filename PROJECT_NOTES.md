@@ -2,7 +2,7 @@
 
 > 目标：用 GitHub Actions 全自动编译 OnePlus 8T（KB2000，OOS 13.1 / Android 13，`4.19.157-perf+`）内核，并采用“全内建 + `CONFIG_MODULES=n`”方案，产出可刷入的 `Image.gz`、合并后的 `dtb`、`vmlinux`、`System.map`、19805 `dtbo` 等。
 >
-> 当前状态（2026-12-23）：ZyC Clang 16.0.6 + Ubuntu 24.04 + zstd 1.5.7 回移植构建已成功，最新一次成功构建为 Run `51371303039`（commit `d9e7ec8`），Artifact 名称 `oneplus8t-kernel-22`。此前 Clang 11 构建已在设备上正常使用；新工具链与 zstd 1.5.7 产物尚未进行实机刷写验证。
+> 当前状态（2026-12-24）：ZyC Clang 16.0.6 + Ubuntu 24.04 + zstd 1.5.7 回移植构建已成功，最新一次成功构建为 Run `51473194580`（commit `2171717`），Artifact 名称 `oneplus8t-kernel-25`。6 个 section mismatch 已修复，Kconfig、defconfig 和浅克隆 Git 警告已清理。此前 Clang 11 构建已在设备上正常使用；新工具链与 zstd 1.5.7 产物尚未进行实机刷写验证。
 
 ---
 
@@ -283,9 +283,21 @@ svc wifi enable
 
 ---
 
+## 2.11 第一批警告清理（commits `18de204`…`2171717`）
+
+- `patches/warnings/0001`：规范化 5 个 CRLF Kconfig 文件，删除 defconfig 重复赋值并统一 6 个 charger 类型定义。
+- `0002`：qcacld 在浅克隆缺少父提交时跳过 Change-Id 查询，保持空 ID 回退行为。
+- `0003`：为两个无参数函数定义补充 `void`。
+- `0004`：将仅在初始化阶段调用的 manifest 函数标记为 `__init`，并将 tracepoint `interests[]` 标记为 `__refdata`。
+- 成功构建：Run `51473194580`，总耗时 2 分 21 秒，Artifact `oneplus8t-kernel-25`。
+- 清理效果：6 个 section mismatch 降为 0；207 次 Kconfig 字符警告、18 次类型重定义、19 次 defconfig 重复赋值、6 次 Git shallow fatal 均降为 0；strict-prototypes 从 60 降为 58。
+- 剩余警告主要分类：837 次 unused-but-set-variable、58 次 strict-prototypes、10 次 implicit-int、7 次 OpenSSL deprecated、5 次 unused-function，以及少量指针转换、VLA、enum-conversion、align-mismatch。后续按文件和运行风险逐项处理，不做全局隐藏。
+
+---
+
 ## 3. 产物与刷机注意点
 
-最新 artifact（`oneplus8t-kernel-22`）根目录/子目录包含：
+最新 artifact（`oneplus8t-kernel-25`）根目录/子目录包含：
 
 - `Image`（约 56 MiB，未压缩 arm64 Image）
 - `Image.gz`（约 23 MiB）
@@ -300,7 +312,7 @@ svc wifi enable
 
 下载：
 ```bash
-gh run download 51371303039 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-22
+gh run download 51473194580 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-25
 ```
 
 注意：
@@ -402,7 +414,7 @@ gh run download 51371303039 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-
 ### 5.3 重要已知限制 / TODO
 
 - `CONFIG_MODULES=n` 是硬约束；任何后续外部 `.ko` 需求都要内建。
-- Clang 16 构建成功，但 modpost 报告 6 个 section mismatch（Clang 11 报告 2 个）；后续应使用 `CONFIG_DEBUG_SECTION_MISMATCH=y` 获取具体符号并逐项审查。新工具链产物尚未实机验证。
+- Clang 16 报告的 6 个 section mismatch 已全部修复；`CONFIG_DEBUG_SECTION_MISMATCH=y` 保留用于后续诊断。新工具链与 zstd 产物尚未实机验证。
 - 当前未做 LTO / gc-sections，Image 偏大（约 58.5 MB）；如无功能问题不必优先优化。
 - 仅验证 19805/KB2000 + OOS 13.1；未覆盖所有传感器/相机/触控批次。
 - 官方分析副本保持只读；所有构建补丁必须落在本仓库 `scripts/` 中，确保 CI 可复现。
