@@ -81,7 +81,7 @@ make "${MAKE_ARGS[@]}" vendor/kona-perf_defconfig
 ./scripts/config --file out/.config -e DEBUG_SECTION_MISMATCH
 
 echo "=== configuration cleanup patches ==="
-WARNING_PATCH_DIR="$(cd "$(dirname "$0")/../patches/warnings" && pwd)"
+WARNING_PATCH_DIR="$(cd "$ROOT/../action-repo/patches/warnings" && pwd)"
 (
   cd "$ROOT"
   patch_file="$WARNING_PATCH_DIR/0001-normalize-kconfig-and-defconfig.patch"
