@@ -2,18 +2,19 @@
 
 > 目标：用 GitHub Actions 全自动编译 OnePlus 8T（KB2000，OOS 13.1 / Android 13，`4.19.157-perf+`）内核，并采用“全内建 + `CONFIG_MODULES=n`”方案，产出可刷入的 `Image.gz`、合并后的 `dtb`、`vmlinux`、`System.map`、19805 `dtbo` 等。
 >
-> 当前状态（2026-12-24）：ZyC Clang 16.0.6 + Ubuntu 24.04 + zstd 1.5.7 回移植构建已成功，最新一次成功构建为 Run `51473194580`（commit `2171717`），Artifact 名称 `oneplus8t-kernel-25`。6 个 section mismatch 已修复，Kconfig、defconfig 和浅克隆 Git 警告已清理。此前 Clang 11 构建已在设备上正常使用；新工具链与 zstd 1.5.7 产物尚未进行实机刷写验证。
+> 当前状态（2026-12-24）：单源码仓库 `w8871227/oneplus8t-kernel` 已建立，ZyC Clang 16.0.6 + Ubuntu 24.04 + zstd 1.5.7 构建已成功，最新一次成功构建为 Run `51479617215`（workflow commit `6fed9e3`），Artifact 名称 `oneplus8t-kernel-27`。6 个 section mismatch 已修复，Kconfig、defconfig 和浅克隆 Git 警告已清理。此前 Clang 11 构建已在设备上正常使用；新工具链与 zstd 1.5.7 产物尚未进行实机刷写验证。
 
 ---
 
 ## 0. 给后续 AI 的快速入口
 
 - 构建仓库：`/workspace/oneplus8t-kernel-build`，GitHub：`https://github.com/w8871227/oneplus8t-kernel-build`，分支 `main`
+- 单源码仓库：`https://github.com/w8871227/oneplus8t-kernel`，分支 `main`，已包含全内建整合、zstd 1.5.7 和警告清理；CI 直接克隆该仓库。
 - 官方源码分析副本（**保持干净，不要在里面修改或编译**）：
   - `/workspace/android_kernel_oneplus_sm8250`
   - `/workspace/android_kernel_modules_and_devicetree_oneplus_sm8250`
 - 核心文件：
-  - `.github/workflows/build.yml`：克隆 OnePlusOSS 源码、下载 clang、构建、缓存 ccache、上传产物
+  - `.github/workflows/build.yml`：克隆整合后的单源码仓库、下载 clang、构建、缓存 ccache、上传产物
   - `scripts/build.sh`：配置/编译主脚本，解析并导出 OPLUS 特征变量、写 `config.txt`、合并 19805 dtb
   - `scripts/prepare_monolithic.sh`：把 audio / OPLUS codecs / WLAN / rmnet 全部改造成 built-in 并打补丁
   - `/workspace/collect_wifi_diag.sh`：设备端 root WiFi 诊断脚本，输出 `/sdcard/wifi_diag.txt`
@@ -40,6 +41,8 @@
 
 - `https://github.com/OnePlusOSS/android_kernel_oneplus_sm8250.git`
 - `https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8250.git`
+
+当前实际构建使用合并后的单源码仓库 `https://github.com/w8871227/oneplus8t-kernel`，不再由 CI 分别克隆上述两个仓库。目录布局保持兼容。
 
 构建目录布局（Android 树风格）：
 
@@ -295,9 +298,19 @@ svc wifi enable
 
 ---
 
+## 2.12 单源码仓库迁移（workflow commit `6fed9e3`）
+
+- 新仓库：`w8871227/oneplus8t-kernel`，保留 `kernel/msm-4.19` 和 `vendor` 布局及全部符号链接。
+- 独立提交历史：官方快照 `392913653`、全内建整合 `23dc3031f`、zstd 回移植 `6044d0fde`、警告清理 `8684bca96`、techpack 补齐 `38061f4a0`。
+- 初次 `git archive` 和 `.gitignore` 导致的 techpack 缺失已通过 `38061f4a0` 修正；远程源码与 CI 布局一致。
+- 工作流改为单次 `git clone --depth 1` 新仓库，不再执行两个官方仓库的拼装步骤；`SOURCE_PREINTEGRATED=1` 跳过重复补丁。
+- 成功构建：Run `51479617215`，总耗时 2 分 31 秒，Artifact `oneplus8t-kernel-27`；无编译、链接或 section mismatch 错误。
+
+---
+
 ## 3. 产物与刷机注意点
 
-最新 artifact（`oneplus8t-kernel-25`）根目录/子目录包含：
+最新 artifact（`oneplus8t-kernel-27`）根目录/子目录包含：
 
 - `Image`（约 56 MiB，未压缩 arm64 Image）
 - `Image.gz`（约 23 MiB）
@@ -312,7 +325,7 @@ svc wifi enable
 
 下载：
 ```bash
-gh run download 51473194580 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-25
+gh run download 51479617215 --repo w8871227/oneplus8t-kernel-build -n oneplus8t-kernel-27
 ```
 
 注意：
