@@ -1,0 +1,35 @@
+diff --git a/vendor/oplus/kernel/system/oplus_phoenix/phoenix_reboot_speed.c b/vendor/oplus/kernel/system/oplus_phoenix/phoenix_reboot_speed.c
+index 6942c46..a293367 100755
+--- a/vendor/oplus/kernel/system/oplus_phoenix/phoenix_reboot_speed.c
++++ b/vendor/oplus/kernel/system/oplus_phoenix/phoenix_reboot_speed.c
+@@ -374,7 +374,7 @@ tp_initcall_finish_cb(void *data, initcall_t fn, int ret)
+ 	bootprof_initcall(fn, duration);
+ }
+ 
+-static struct tracepoints_table interests[] = {
++static struct tracepoints_table interests[] __refdata = {
+ 	{.name = "initcall_start", .func = tp_initcall_start_cb},
+ 	{.name = "initcall_finish", .func = tp_initcall_finish_cb},
+ };
+diff --git a/vendor/oplus/kernel/system/oplus_project/qcom/oplus_project.c b/vendor/oplus/kernel/system/oplus_project/qcom/oplus_project.c
+index 9edd15a..13e03e5 100755
+--- a/vendor/oplus/kernel/system/oplus_project/qcom/oplus_project.c
++++ b/vendor/oplus/kernel/system/oplus_project/qcom/oplus_project.c
+@@ -400,7 +400,7 @@ static void dump_confidential_status(struct seq_file *s)
+     return;
+ }
+ 
+-static void update_manifest(struct proc_dir_entry *parent)
++static void __init update_manifest(struct proc_dir_entry *parent)
+ {
+     static const char* manifest_src[2] = {
+         "/vendor/odm/etc/vintf/manifest_ssss.xml",
+@@ -429,7 +429,7 @@ static void update_manifest(struct proc_dir_entry *parent)
+     set_fs(fs);
+ }
+ 
+-static void update_telephony_manifest(struct proc_dir_entry *parent)
++static void __init update_telephony_manifest(struct proc_dir_entry *parent)
+ {
+     static const char* manifest_src[2] = {
+         "/vendor/odm/etc/vintf/telephony_manifest_ssss.xml",

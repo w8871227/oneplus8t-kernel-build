@@ -69,6 +69,15 @@ fi
 
 cd "$K"
 
+echo "=== configuration cleanup patches ==="
+WARNING_PATCH_DIR="$(cd "$ROOT/../action-repo/patches/warnings" && pwd)"
+(
+  cd "$ROOT"
+  patch_file="$WARNING_PATCH_DIR/0001-normalize-kconfig-and-defconfig.patch"
+  git apply --check "$patch_file"
+  git apply "$patch_file"
+)
+
 echo "=== configure ($MODE) ==="
 make "${MAKE_ARGS[@]}" vendor/kona-perf_defconfig
 
@@ -79,15 +88,6 @@ make "${MAKE_ARGS[@]}" vendor/kona-perf_defconfig
 ./scripts/config --file out/.config -e BUILD_ARM64_DT_OVERLAY
 # Print the actual symbols involved in section mismatches for cleanup.
 ./scripts/config --file out/.config -e DEBUG_SECTION_MISMATCH
-
-echo "=== configuration cleanup patches ==="
-WARNING_PATCH_DIR="$(cd "$ROOT/../action-repo/patches/warnings" && pwd)"
-(
-  cd "$ROOT"
-  patch_file="$WARNING_PATCH_DIR/0001-normalize-kconfig-and-defconfig.patch"
-  git apply --check "$patch_file"
-  git apply "$patch_file"
-)
 
 # Build only the OnePlus 8T (19805) device tree; the generic qcom reference
 # dts directory is incomplete in the public OPLUS devicetree repo.

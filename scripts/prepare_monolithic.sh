@@ -329,7 +329,7 @@ fi
 echo "=== [monolithic] warning cleanup patches ==="
 (
   cd "$ROOT"
-  for patch_file in "$WARNING_PATCH_DIR"/000[23]*.patch; do
+  for patch_file in "$WARNING_PATCH_DIR"/000[234]*.patch; do
     echo "applying $(basename "$patch_file")"
     git apply --check "$patch_file"
     git apply "$patch_file"
